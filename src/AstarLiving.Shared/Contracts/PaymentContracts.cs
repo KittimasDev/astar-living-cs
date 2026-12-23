@@ -187,7 +187,7 @@ public class AdvanceInvoiceCreateResult
     public List<PaymentResponse> Items { get; init; } = [];
 }
 
-/// <summary>แถวในหน้ารายการทวงถาม (งวดเดือนก่อนหน้าที่ยังไม่ชำระ)</summary>
+/// <summary>แถวในหน้ารายการทวงถาม (หนึ่งบ้านที่มีหนี้ค้างจริงก่อนงวดที่กำลังออก)</summary>
 public class ReminderRow
 {
     public int Id { get; init; }

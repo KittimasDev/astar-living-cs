@@ -14,14 +14,14 @@ public class InvoiceCalculatorTests
     /// <summary>ค่าส่วนกลาง 50 บาทต่อตารางวา ค่าปรับ 10% ค่าทวงถาม 200 บาท</summary>
     private static readonly BillingRates Rates = new(MaintenanceFeeRate: 50m, FineRatePercent: 10m, CollectionFee: 200m);
 
-    private static readonly MonthYear Period = new(5, 2568);
+    private static readonly MonthYear Period = new(5, 2569);
 
     private const decimal OwnershipRatio = 40m;
 
     /// <summary>ค่าส่วนกลางของงวดนี้ = 50 x 40</summary>
     private const decimal Maintenance = 2000m;
 
-    private static List<DebtLine> OneDebt(int year = 2568, int month = 4, decimal amount = 1500m) =>
+    private static List<DebtLine> OneDebt(int year = 2569, int month = 4, decimal amount = 1500m) =>
         [new DebtLine(year, month, amount, 0m, 0m)];
 
     [Fact]
@@ -36,17 +36,20 @@ public class InvoiceCalculatorTests
         line.Total.Should().Be(Maintenance);
     }
 
-    /// <summary>ค่าทวงถามคิดเฉพาะบ้านที่ถูกติ๊กเลือก</summary>
+    /// <summary>ค่าทวงถามคิดเมื่อถูกเลือกและมีหนี้ตั้งแต่ปีงวด</summary>
     [Fact]
-    public void Preview_charges_collection_fee_only_for_selected_houses()
+    public void Preview_charges_collection_fee_only_for_selected_houses_with_invoice_year_debt()
     {
         var selected = InvoiceCalculator.Preview(
-            Rates, OwnershipRatio, [], Period, isSelectedResident: true, isPrepaidPeriod: false);
+            Rates, OwnershipRatio, OneDebt(), Period, isSelectedResident: true, isPrepaidPeriod: false);
         var notSelected = InvoiceCalculator.Preview(
-            Rates, OwnershipRatio, [], Period, isSelectedResident: false, isPrepaidPeriod: false);
+            Rates, OwnershipRatio, OneDebt(), Period, isSelectedResident: false, isPrepaidPeriod: false);
+        var selectedNoDebt = InvoiceCalculator.Preview(
+            Rates, OwnershipRatio, [], Period, isSelectedResident: true, isPrepaidPeriod: false);
 
         selected.CollectionAmount.Should().Be(200m);
         notSelected.CollectionAmount.Should().Be(0m);
+        selectedNoDebt.CollectionAmount.Should().Be(0m);
     }
 
     /// <summary>
@@ -144,7 +147,7 @@ public class InvoiceCalculatorTests
         List<DebtLine> debts =
         [
             new DebtLine(2566, 12, 1995m, 0m, 0m),
-            new DebtLine(2568, 4, 0m, 0m, 0m),
+            new DebtLine(2569, 4, 0m, 0m, 0m),
         ];
 
         var line = InvoiceCalculator.Preview(
@@ -160,7 +163,7 @@ public class InvoiceCalculatorTests
         List<DebtLine> debts =
         [
             new DebtLine(2566, 12, 1995m, 0m, 0m),
-            new DebtLine(2568, 4, 0m, 0m, 0m),
+            new DebtLine(2569, 4, 0m, 0m, 0m),
         ];
 
         var line = InvoiceCalculator.Create(
@@ -211,6 +214,46 @@ public class InvoiceCalculatorTests
             isSelectedResident: true, isPrepaidPeriod: false, previousMonthAmountDue: 1500m);
 
         noDebt.NeedsFineNotice.Should().BeFalse("ไม่มีหนี้ค้างจึงไม่มีค่าปรับ");
-        noDebt.NeedsCollectionNotice.Should().BeTrue();
+        noDebt.NeedsCollectionNotice.Should().BeFalse("ไม่มีหนี้ปีงวดจึงไม่คิดค่าทวงถาม");
+    }
+
+    /// <summary>มีหนี้เฉพาะปีก่อนงวด → ไม่คิดค่าทวงถามแม้ถูกเลือก</summary>
+    [Fact]
+    public void Collection_fee_is_zero_when_resident_only_has_debt_before_invoice_year()
+    {
+        var preview = InvoiceCalculator.Preview(
+            Rates, OwnershipRatio, OneDebt(year: 2567), Period,
+            isSelectedResident: true, isPrepaidPeriod: false);
+
+        var create = InvoiceCalculator.Create(
+            Rates, OwnershipRatio, OneDebt(year: 2567), Period,
+            isSelectedResident: true, isPrepaidPeriod: false, previousMonthAmountDue: 1500m);
+
+        preview.CollectionAmount.Should().Be(0m);
+        create.CollectionFee.Should().Be(0m);
+        create.NeedsCollectionNotice.Should().BeFalse();
+    }
+
+    /// <summary>มีหนี้ทั้งปีก่อนและปีงวด → คิดค่าทวงถามเมื่อถูกเลือก</summary>
+    [Fact]
+    public void Collection_fee_applies_when_resident_has_mixed_prior_and_invoice_year_debt()
+    {
+        List<DebtLine> debts =
+        [
+            new DebtLine(2567, 12, 1995m, 0m, 0m),
+            new DebtLine(2569, 4, 1500m, 0m, 0m),
+        ];
+
+        var preview = InvoiceCalculator.Preview(
+            Rates, OwnershipRatio, debts, Period,
+            isSelectedResident: true, isPrepaidPeriod: false);
+
+        var create = InvoiceCalculator.Create(
+            Rates, OwnershipRatio, debts, Period,
+            isSelectedResident: true, isPrepaidPeriod: false, previousMonthAmountDue: 1500m);
+
+        preview.CollectionAmount.Should().Be(200m);
+        create.CollectionFee.Should().Be(200m);
+        create.NeedsCollectionNotice.Should().BeTrue();
     }
 }

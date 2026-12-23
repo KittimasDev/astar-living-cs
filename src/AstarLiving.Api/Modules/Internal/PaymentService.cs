@@ -112,47 +112,53 @@ public class PaymentService(
 
     /// <summary>
     /// GET /v1/projects/:project_id/payments/reminders
-    /// งวดของ "เดือนก่อนหน้างวดที่จะออก" ที่ยังไม่ชำระ พร้อมยอดค้างรวมของบ้านนั้น
+    /// บ้านที่มีหนี้ค้างจริงก่อนงวดที่กำลังออก (ไม่จำกัดแค่เดือนก่อนหน้า) หนึ่งแถวต่อบ้าน
     /// </summary>
     public async Task<ApiResponse<IReadOnlyList<ReminderRow>>> GetRemindersAsync(
         int projectId, PaymentFilterQuery filter, CancellationToken ct)
     {
         var period = await _queries.ResolveIssuePeriodAsync(projectId, ct);
-        var previous = ThaiCalendar.PreviousMonth(period.Month, period.Year);
 
         var query = _db.Payments.AsNoTracking()
             .Include(p => p.Resident)
             .Where(p => p.Resident.ProjectId == projectId
-                        && p.Month == previous.Month
-                        && p.Year == previous.Year
-                        && p.Status == PaymentStatus.NOT_PAY)
+                        && p.Status == PaymentStatus.NOT_PAY
+                        && (p.Year < period.Year
+                            || (p.Year == period.Year && p.Month < period.Month)))
             .WhereContains(filter.FullName, p => p.Resident.FullName);
 
-        var rows = await query.OrderBy(p => p.Id).ToListAsync(ct);
+        var rows = await query
+            .OrderByDescending(p => p.Year)
+            .ThenByDescending(p => p.Month)
+            .ThenByDescending(p => p.Id)
+            .ToListAsync(ct);
 
-        // ยอดค้างรวมต่อบ้าน คิดจากทุกงวดที่ยังไม่ชำระของบ้านนั้นในโครงการ
-        var residentIds = rows.Select(r => r.ResidentId).Distinct().ToList();
-        var debtTotals = await _db.Payments.AsNoTracking()
-            .Where(p => p.Resident.ProjectId == projectId
-                        && p.Status == PaymentStatus.NOT_PAY
-                        && residentIds.Contains(p.ResidentId))
-            .GroupBy(p => p.ResidentId)
-            .Select(g => new { ResidentId = g.Key, Total = g.Sum(p => p.AmountDue) })
-            .ToDictionaryAsync(x => x.ResidentId, x => x.Total, ct);
-
-        var items = rows.Select(p => new ReminderRow
-        {
-            Id = p.Id,
-            ResidentId = p.ResidentId,
-            InvNo = p.InvNo,
-            Year = p.Year,
-            Month = p.Month,
-            AmountDue = p.AmountDue,
-            FullName = p.Resident.FullName,
-            HouseNo = p.Resident.HouseNo,
-            Address = p.Resident.Address,
-            DebtTotal = debtTotals.GetValueOrDefault(p.ResidentId),
-        }).ToList();
+        var items = ReminderList.Build(rows.Select(p => new ReminderPaymentInput(
+                p.Id,
+                p.ResidentId,
+                p.InvNo,
+                p.Year,
+                p.Month,
+                p.AmountDue,
+                p.Fine,
+                p.CollectionFee,
+                p.Resident.FullName,
+                p.Resident.HouseNo,
+                p.Resident.Address)), period.Year)
+            .Select(r => new ReminderRow
+            {
+                Id = r.Id,
+                ResidentId = r.ResidentId,
+                InvNo = r.InvNo,
+                Year = r.Year,
+                Month = r.Month,
+                AmountDue = r.AmountDue,
+                FullName = r.FullName,
+                HouseNo = r.HouseNo,
+                Address = r.Address,
+                DebtTotal = r.DebtTotal,
+            })
+            .ToList();
 
         return ApiResponseFactory.Ok((IReadOnlyList<ReminderRow>)items);
     }

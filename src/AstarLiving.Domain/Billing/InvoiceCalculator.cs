@@ -78,9 +78,12 @@ public static class InvoiceCalculator
 
         var maintenanceRate = BillingCalculator.Maintenance(rates.MaintenanceFeeRate, ownershipRatio);
         var maintenance = isPrepaidPeriod ? 0m : maintenanceRate;
-        var collection = isPrepaidPeriod
-            ? 0m
-            : BillingCalculator.CollectionFee(isSelectedResident, rates.CollectionFee);
+        var eligibleForCollection = !isPrepaidPeriod
+            && isSelectedResident
+            && HasChargeableDebtFromYear(priorDebts, period.Year);
+        var collection = eligibleForCollection
+            ? BillingCalculator.CollectionFee(true, rates.CollectionFee)
+            : 0m;
 
         var hasDebtCurrentYear = HasChargeableCurrentYearDebt(priorDebts, period.Year);
         var fine = isPrepaidPeriod || !hasDebtCurrentYear
@@ -132,9 +135,12 @@ public static class InvoiceCalculator
             ? 0m
             : BillingCalculator.Fine(previousMonthAmountDue ?? 0m, rates.FineRatePercent);
 
-        var collection = isPrepaidPeriod
-            ? 0m
-            : BillingCalculator.CollectionFee(isSelectedResident, rates.CollectionFee);
+        var eligibleForCollection = !isPrepaidPeriod
+            && isSelectedResident
+            && HasChargeableDebtFromYear(priorDebts, period.Year);
+        var collection = eligibleForCollection
+            ? BillingCalculator.CollectionFee(true, rates.CollectionFee)
+            : 0m;
 
         var total = isPrepaidPeriod
             ? 0m
@@ -147,7 +153,7 @@ public static class InvoiceCalculator
             CollectionFee = collection,
             TotalDue = total,
             NeedsFineNotice = hasDebtCurrentYear && fine > 0m,
-            NeedsCollectionNotice = !isPrepaidPeriod && isSelectedResident && collection > 0m,
+            NeedsCollectionNotice = eligibleForCollection && collection > 0m,
         };
     }
 
@@ -155,4 +161,9 @@ public static class InvoiceCalculator
     private static bool HasChargeableCurrentYearDebt(IReadOnlyList<DebtLine> priorDebts, int year) =>
         priorDebts.Any(d =>
             d.Year == year && !InvoiceInclusion.IsZeroCharge(d.AmountDue, d.Fine, d.CollectionFee));
+
+    /// <summary>มีหนี้ค้างมียอดจริงตั้งแต่ปีงวดขึ้นไป — คิดค่าทวงถามได้ (รวมเคสผสมหนี้ปีเก่า)</summary>
+    private static bool HasChargeableDebtFromYear(IReadOnlyList<DebtLine> priorDebts, int invoiceYear) =>
+        priorDebts.Any(d =>
+            d.Year >= invoiceYear && !InvoiceInclusion.IsZeroCharge(d.AmountDue, d.Fine, d.CollectionFee));
 }

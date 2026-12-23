@@ -23,50 +23,26 @@ public static class InvoiceInclusion
     /// <summary>
     /// getExcludedResidentIdsForInvoice() — บ้านที่ต้องตัดออก
     /// 1) มีใบปกติ (advance = false) ของงวดนี้แล้ว
-    /// 2) มีแค่ชำระล่วงหน้า และไม่มีหนี้ค้างงวดก่อน
+    /// 2) มีแถวชำระล่วงหน้า (advance) ของงวดนี้ — ไม่สนหนี้ค้าง
     /// </summary>
     public static IReadOnlyList<int> GetExcludedResidentIds(
         IEnumerable<PeriodPaymentRow> periodPayments,
-        IReadOnlySet<int> residentIdsWithPriorDebt)
+        IReadOnlySet<int>? residentIdsWithPriorDebt = null)
     {
-        var (hasRegular, hasAdvance) = Split(periodPayments);
-
-        var excluded = new HashSet<int>(hasRegular);
-        foreach (var residentId in hasAdvance)
-        {
-            if (hasRegular.Contains(residentId)) continue;
-            if (!residentIdsWithPriorDebt.Contains(residentId)) excluded.Add(residentId);
-        }
-
-        return excluded.ToList();
+        _ = residentIdsWithPriorDebt;
+        return periodPayments.Select(p => p.ResidentId).Distinct().ToList();
     }
 
     /// <summary>
-    /// getMissingPrepaidDebtResidentIds() — บ้านที่จ่ายล่วงหน้าแล้วยังค้างหนี้เก่า
-    /// และยังไม่มีใบปกติของงวดนี้ (เป็นตัวจุดชนวนโหมด supplement)
+    /// getMissingPrepaidDebtResidentIds() — เลิกจุดชนวนโหมด supplement
+    /// คง signature ไว้เพื่อไม่พัง caller
     /// </summary>
     public static IReadOnlyList<int> GetMissingPrepaidDebtResidentIds(
         IEnumerable<PeriodPaymentRow> periodPayments,
         IReadOnlySet<int> residentIdsWithPriorDebt)
     {
-        var (hasRegular, hasAdvance) = Split(periodPayments);
-
-        return hasAdvance
-            .Where(id => !hasRegular.Contains(id) && residentIdsWithPriorDebt.Contains(id))
-            .ToList();
-    }
-
-    private static (HashSet<int> Regular, HashSet<int> Advance) Split(IEnumerable<PeriodPaymentRow> rows)
-    {
-        var regular = new HashSet<int>();
-        var advance = new HashSet<int>();
-
-        foreach (var row in rows)
-        {
-            if (row.Advance) advance.Add(row.ResidentId);
-            else regular.Add(row.ResidentId);
-        }
-
-        return (regular, advance);
+        _ = periodPayments;
+        _ = residentIdsWithPriorDebt;
+        return [];
     }
 }

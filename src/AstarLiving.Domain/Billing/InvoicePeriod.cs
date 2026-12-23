@@ -73,48 +73,38 @@ public static class InvoicePeriodResolver
         }
 
         var last = latest.Value;
-        var targetYear = now.Year;
-        var targetMonth = now.Month;
-
-        // งวดล่าสุดอยู่ก่อนงวดปัจจุบัน -> ออกงวดปัจจุบัน (ค่าตั้งต้นอยู่แล้ว)
-
-        // งวดล่าสุดคืองวดปัจจุบันพอดี -> เลื่อนไปงวดถัดไป
-        if (last.Year == now.Year && last.Month == now.Month)
-        {
-            var next = ThaiCalendar.NextMonth(now.Month, now.Year);
-            targetMonth = next.Month;
-            targetYear = next.Year;
-        }
 
         // งวดล่าสุดล้ำหน้างวดปัจจุบัน -> ออกไม่ได้
         if (last > now)
         {
-            var next = ThaiCalendar.NextMonth(now.Month, now.Year);
+            var calendarNext = ThaiCalendar.NextMonth(now.Month, now.Year);
             return new InvoicePeriodResult
             {
                 ProjectId = projectId,
                 Latest = last,
-                Year = targetYear,
-                Month = targetMonth,
-                Min = targetMonth,
-                Max = targetMonth,
-                MonthTh = ThaiMonths.GetFull(targetMonth),
-                NextYear = next.Year,
-                NextMonthTh = ThaiMonths.GetFull(next.Month),
+                Year = now.Year,
+                Month = now.Month,
+                Min = now.Month,
+                Max = now.Month,
+                MonthTh = ThaiMonths.GetFull(now.Month),
+                NextYear = calendarNext.Year,
+                NextMonthTh = ThaiMonths.GetFull(calendarNext.Month),
                 IsPayment = false,
                 IsSupplement = false,
             };
         }
 
+        // latest <= now -> นับต่อจากงวดล่าสุดที่ออก (ไม่กระโดดไปเดือนปัจจุบัน)
+        var next = ThaiCalendar.NextMonth(last.Month, last.Year);
         return new InvoicePeriodResult
         {
             ProjectId = projectId,
             Latest = last,
-            Year = targetYear,
-            Month = targetMonth,
-            Min = targetMonth,
-            Max = targetMonth,
-            MonthTh = ThaiMonths.GetFull(targetMonth),
+            Year = next.Year,
+            Month = next.Month,
+            Min = next.Month,
+            Max = next.Month,
+            MonthTh = ThaiMonths.GetFull(next.Month),
             IsPayment = true,
             IsSupplement = false,
         };

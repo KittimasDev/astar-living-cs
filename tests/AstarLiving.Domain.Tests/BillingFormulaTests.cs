@@ -127,12 +127,13 @@ public class InvoicePeriodResolverTests
     }
 
     [Fact]
-    public void Latest_before_now_targets_current_period()
+    public void Latest_before_now_targets_month_after_latest()
     {
         var period = InvoicePeriodResolver.Resolve(1, new MonthYear(3, 2568), Now);
 
         period.IsPayment.Should().BeTrue();
-        period.Month.Should().Be(5);
+        period.Month.Should().Be(4);
+        period.Year.Should().Be(2568);
     }
 
     [Fact]
@@ -188,7 +189,7 @@ public class InvoicePeriodResolverTests
         var supplemented = InvoicePeriodResolver.ApplySupplement(period, Now, hasMissingPrepaidDebt: true);
 
         supplemented.IsSupplement.Should().BeFalse();
-        supplemented.Month.Should().Be(5);
+        supplemented.Month.Should().Be(4);
     }
 }
 
@@ -213,16 +214,16 @@ public class InvoiceInclusionTests
     }
 
     [Fact]
-    public void Prepaid_resident_with_prior_debt_is_kept_and_flagged_as_missing()
+    public void Prepaid_resident_with_prior_debt_is_excluded_and_not_flagged_as_missing()
     {
         PeriodPaymentRow[] rows = [new(12, Advance: true)];
         var withDebt = new HashSet<int> { 12 };
 
-        InvoiceInclusion.GetExcludedResidentIds(rows, withDebt).Should().BeEmpty();
-        InvoiceInclusion.GetMissingPrepaidDebtResidentIds(rows, withDebt).Should().BeEquivalentTo([12]);
+        InvoiceInclusion.GetExcludedResidentIds(rows, withDebt).Should().BeEquivalentTo([12]);
+        InvoiceInclusion.GetMissingPrepaidDebtResidentIds(rows, withDebt).Should().BeEmpty();
     }
 
-    /// <summary>มีทั้งใบปกติและใบล่วงหน้า -> ใบปกติชนะ ถูกตัดออกและไม่นับเป็นบ้านที่ขาด</summary>
+    /// <summary>มีทั้งใบปกติและใบล่วงหน้า -> ถูกตัดออกและไม่นับเป็นบ้านที่ขาด</summary>
     [Fact]
     public void Regular_invoice_wins_over_advance()
     {
