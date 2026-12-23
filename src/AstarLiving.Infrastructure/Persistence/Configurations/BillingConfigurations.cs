@@ -281,24 +281,21 @@ public class RevenueTransactionConfiguration : IEntityTypeConfiguration<RevenueT
     }
 
     /// <summary>
-    /// ตารางนี้ถูกสร้างด้วย SQL เขียนมือ (sql/create_gv_transactions.sql) ไม่ใช่ TypeORM
-    /// คอลัมน์ audit จึงเป็น "timestamp without time zone" ต่างจากทุกตารางอื่นที่เป็น timestamptz
+    /// ตารางนี้เคยเป็น "timestamp without time zone" ตารางเดียวในทั้งฐานข้อมูล
     ///
-    /// Npgsql 8 จะโยน InvalidCastException ถ้าอ่านคอลัมน์ชนิดนี้เป็น DateTimeOffset ตรง ๆ
-    /// จึงต้องแปลงเอง โดยถือว่าค่าที่เก็บไว้เป็นเวลา UTC (เซิร์ฟเวอร์ตั้ง TimeZone = Etc/UTC
-    /// และไดรเวอร์ pg ของ Node เขียนค่าเป็น instant แบบ UTC ลงไป)
+    /// ต้นเหตุคือระบบเดิมสร้างตารางนี้ด้วย SQL เขียนมือ ไม่ได้ผ่าน TypeORM เหมือนตารางอื่น
+    /// คอลัมน์ audit จึงไม่มีโซนเวลาติดมาด้วย
+    ///
+    /// ผลคือค่าที่เก็บไว้ตีความได้สองแบบ ระบบใหม่ถือว่าเป็น UTC ส่วนระบบเดิมถือว่า
+    /// เป็นเวลาท้องถิ่น อ่านรายการเดียวกันจึงได้เวลาห่างกัน 7 ชั่วโมง
+    ///
+    /// ย้ายมาเป็น timestamptz ให้เหมือนอีก 10 ตารางแล้ว ความกำกวมจึงหมดไป
+    /// (ดู migration AlignRevenueAuditTimestamps)
     /// </summary>
     private static void ApplyTimestampWithoutTimeZoneAudit(EntityTypeBuilder<RevenueTransaction> builder)
     {
-        builder.Property(e => e.CreatedAt).HasColumnType("timestamp").HasConversion(UtcConverter);
-        builder.Property(e => e.UpdatedAt).HasColumnType("timestamp").HasConversion(UtcConverter);
-        builder.Property(e => e.DeletedAt).HasColumnType("timestamp").HasConversion(UtcConverter);
+        builder.Property(e => e.CreatedAt).HasColumnType("timestamptz");
+        builder.Property(e => e.UpdatedAt).HasColumnType("timestamptz");
+        builder.Property(e => e.DeletedAt).HasColumnType("timestamptz");
     }
-
-    private static readonly Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTimeOffset?, DateTime?> UtcConverter =
-        new(
-            // Npgsql ต้องการ Kind = Unspecified สำหรับ timestamp ที่ไม่มีโซนเวลา
-            // ถ้าส่ง Kind = Utc เข้าไปจะถูกปฏิเสธทันที
-            v => v == null ? null : DateTime.SpecifyKind(v.Value.UtcDateTime, DateTimeKind.Unspecified),
-            v => v == null ? null : new DateTimeOffset(DateTime.SpecifyKind(v.Value, DateTimeKind.Utc)));
 }

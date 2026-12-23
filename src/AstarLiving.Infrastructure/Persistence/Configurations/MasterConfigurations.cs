@@ -117,6 +117,19 @@ public class ActivityLogConfiguration : IEntityTypeConfiguration<ActivityLog>
         builder.Property(e => e.Action).HasColumnName("action").HasMaxLength(255).IsRequired();
         builder.Property(e => e.TargetTable).HasColumnName("target_table").HasMaxLength(100);
         builder.Property(e => e.TargetId).HasColumnName("target_id");
+        // คอลัมน์นี้เป็น timestamp without time zone จริง ๆ ในฐานข้อมูล
+        // (คนละเรื่องกับ gv_receipts_revenues ที่ย้ายไปเป็น timestamptz แล้ว)
+        //
+        // นาฬิกาของระบบส่ง NowBangkok ซึ่งเป็นเวลาไทยแบบไม่ระบุโซนเวลา
+        // คอลัมน์จึงเก็บหน้าปัดเวลาไทยไว้เฉย ๆ ไม่มีโซนเวลาติดมาด้วย
+        // อ่านกลับมาก็ได้หน้าปัดเดิม จึงสอดคล้องกันเองเสมอ
+        //
+        // ความกำกวมอยู่ตอนส่งออกไปข้างนอก จึงติดโซนเวลา +7 ให้ตอนนั้น
+        // ดู ActivityLogService.ToBangkokOffset
+        //
+        // ถ้าวันหนึ่งจะย้ายไปเป็น timestamptz ต้องแก้สามอย่างพร้อมกัน
+        // ฝั่งเขียนให้ส่งเวลาแบบมีโซนเวลา ย้ายข้อมูลเดิมที่เป็นเวลาไทย
+        // และเอาการติดโซนเวลาตอนส่งออกออก ทำครึ่งเดียวข้อมูลจะเลื่อน 7 ชั่วโมง
         builder.Property(e => e.Timestamp).HasColumnName("timestamp").HasColumnType("timestamp").IsRequired();
 
         builder.ApplyAudit();

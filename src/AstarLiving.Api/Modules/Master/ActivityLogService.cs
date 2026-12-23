@@ -91,8 +91,20 @@ public class ActivityLogService(AstarLivingDbContext db)
         Action = r.Action,
         TargetTable = r.TargetTable,
         TargetId = r.TargetId,
-        Timestamp = r.Timestamp,
+        Timestamp = ToBangkokOffset(r.Timestamp),
     };
+
+    /// <summary>
+    /// ติดโซนเวลาไทยให้ค่าที่อ่านจากฐาน ก่อนส่งออกไปข้างนอก
+    ///
+    /// ค่าที่เก็บไว้เป็นเวลาไทยแบบไม่ระบุโซนเวลา ถ้าส่งออกดิบ ๆ ใครอ่านแล้ว
+    /// เข้าใจว่าเป็น UTC จะเพี้ยนไป 7 ชั่วโมง ระบบเดิมส่งเป็น UTC ที่มีโซนเวลากำกับ
+    /// พอติดโซนเวลาให้แบบนี้ ทั้งสองระบบจึงหมายถึงเวลาเดียวกันเป๊ะ
+    ///
+    /// ประเทศไทยไม่มีเวลาออมแสง ค่าชดเชยจึงเป็น +7 ตลอดทั้งปีทุกปี
+    /// </summary>
+    private static DateTimeOffset ToBangkokOffset(DateTime stored) =>
+        new(DateTime.SpecifyKind(stored, DateTimeKind.Unspecified), TimeSpan.FromHours(7));
 
     /// <summary>รูปร่างกลางที่ใช้ทั้งเรียงลำดับและแปลงเป็นผลลัพธ์</summary>
     public sealed class ActivityLogRow

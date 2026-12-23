@@ -763,16 +763,16 @@ namespace AstarLiving.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("cheque_no");
 
-                    b.Property<DateTime?>("CreatedAt")
-                        .HasColumnType("timestamp")
+                    b.Property<DateTimeOffset?>("CreatedAt")
+                        .HasColumnType("timestamptz")
                         .HasColumnName("created_at");
 
                     b.Property<int?>("CreatedBy")
                         .HasColumnType("integer")
                         .HasColumnName("created_by");
 
-                    b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("timestamp")
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamptz")
                         .HasColumnName("deleted_at");
 
                     b.Property<int?>("DeletedBy")
@@ -822,8 +822,8 @@ namespace AstarLiving.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(15,2)")
                         .HasColumnName("total_amount");
 
-                    b.Property<DateTime?>("UpdatedAt")
-                        .HasColumnType("timestamp")
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamptz")
                         .HasColumnName("updated_at");
 
                     b.Property<int?>("UpdatedBy")

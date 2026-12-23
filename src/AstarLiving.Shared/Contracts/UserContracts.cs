@@ -94,5 +94,12 @@ public class ActivityLogResponse
     public string Action { get; init; } = string.Empty;
     public string? TargetTable { get; init; }
     public int? TargetId { get; init; }
-    public DateTime Timestamp { get; init; }
+    /// <summary>
+    /// เวลาที่เกิดเหตุการณ์ พร้อมโซนเวลาเสมอ
+    ///
+    /// เคยเป็น DateTime ซึ่งเป็นชนิดเดียวในสัญญาทั้งระบบที่ไม่ใช่ DateTimeOffset
+    /// ผลคือส่งออกไปเป็นเวลาไทยโดยไม่ติดโซนเวลา เช่น "2026-10-04T22:44:47.789"
+    /// ใครอ่านค่านี้แล้วเข้าใจว่าเป็น UTC จะเพี้ยนไป 7 ชั่วโมงทันที
+    /// </summary>
+    public DateTimeOffset Timestamp { get; init; }
 }
