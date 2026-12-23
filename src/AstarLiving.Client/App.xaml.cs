@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Threading;
 using System.Windows;
 using System.Windows.Markup;
 using System.Windows.Threading;
@@ -16,6 +17,20 @@ namespace AstarLiving.Client;
 
 public partial class App : Application
 {
+    /// <summary>
+    /// สัญญาณบอกตัวติดตั้งว่าโปรแกรมหน้าจอกำลังเปิดอยู่
+    ///
+    /// Inno Setup อ่านค่านี้ผ่าน AppMutex แล้วขอให้ผู้ใช้ปิดโปรแกรมก่อนติดตั้งทับ
+    /// ถ้าไม่มีสัญญาณนี้ ตัวติดตั้งจะเขียนทับไฟล์ไม่ได้แต่รายงานว่าสำเร็จ
+    /// ผลคือบริการเป็นเวอร์ชันใหม่ แต่โปรแกรมหน้าจอยังเป็นเวอร์ชันเก่าโดยไม่มีใครรู้
+    ///
+    /// ใช้ Global\ เพื่อให้ตัวติดตั้งที่รันด้วยสิทธิ์ผู้ดูแลมองเห็นได้เสมอ
+    /// ต้องถือไว้ในฟิลด์ ไม่งั้น GC เก็บแล้วสัญญาณจะหายไปทั้งที่โปรแกรมยังเปิดอยู่
+    ///
+    /// ไม่ได้ใช้กันเปิดซ้ำ ยังเปิดหลายหน้าต่างพร้อมกันได้เหมือนเดิม
+    /// </summary>
+    private static Mutex? _runningSignal;
+
     private IHost? _host;
     private ShellWindow? _shell;
 
@@ -26,6 +41,8 @@ public partial class App : Application
         // ปิดโปรแกรมเฉพาะตอนที่สั่งเอง ไม่ใช่ตอนที่หน้าต่างสุดท้ายถูกปิด
         // เพราะระหว่างสลับจากหน้าเข้าสู่ระบบไปหน้าหลักจะมีจังหวะที่ไม่มีหน้าต่างเปิดอยู่เลย
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
+
+        SignalThatClientIsRunning();
 
         DispatcherUnhandledException += OnUnhandledException;
 
@@ -282,6 +299,24 @@ public partial class App : Application
         services.AddTransient<UserSettingsPageViewModel>();
         services.AddTransient<SystemLogsPageViewModel>();
         services.AddTransient<DatabaseBackupPageViewModel>();
+    }
+
+    /// <summary>
+    /// สร้างสัญญาณให้ตัวติดตั้งเห็นว่าโปรแกรมเปิดอยู่
+    ///
+    /// ถ้าสร้างไม่ได้ก็ปล่อยผ่าน เพราะเป็นแค่ตัวช่วยตอนติดตั้ง
+    /// ไม่ควรทำให้เปิดโปรแกรมไม่ได้
+    /// </summary>
+    private static void SignalThatClientIsRunning()
+    {
+        try
+        {
+            _runningSignal = new Mutex(initiallyOwned: false, name: @"Global\AstarLivingClient");
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "สร้างสัญญาณบอกตัวติดตั้งไม่ได้ ติดตั้งทับขณะเปิดโปรแกรมอาจไม่เตือน");
+        }
     }
 
     private void OnUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)

@@ -27,6 +27,17 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher={#Publisher}
 DefaultDirName={autopf}\AstarLiving
+
+; ขอให้ปิดโปรแกรมหน้าจอก่อนติดตั้งทับ
+;
+; โปรแกรมหน้าจอติดตั้งแบบรายผู้ใช้ผ่าน Velopack ซึ่งเขียนทับไฟล์ที่เปิดค้างอยู่ไม่ได้
+; ถ้าไม่ตรวจตรงนี้ ตัวติดตั้งจะรายงานว่าสำเร็จ (exit code 0) ทั้งที่โปรแกรมหน้าจอ
+; ยังเป็นเวอร์ชันเก่า ผลคือบริการใหม่คุยกับโปรแกรมเก่าโดยไม่มีใครรู้
+; และตัวอัปเดตอัตโนมัติยังปิดอยู่ จึงไม่มีอะไรมาตามแก้ให้ทีหลัง
+;
+; ชื่อนี้ตรงกับที่ App.xaml.cs สร้างไว้ Inno จะตรวจทั้งชื่อตรง ๆ และแบบมี Global\ นำหน้า
+; แก้ชื่อที่ใดที่หนึ่งต้องแก้อีกที่ด้วยเสมอ
+AppMutex=AstarLivingClient
 DefaultGroupName={#AppName}
 OutputBaseFilename=AstarLivingSetup-{#AppVersion}
 OutputDir=..\..\artifacts
@@ -208,6 +219,30 @@ Type: filesandordirs; Name: "{app}\bootstrap"
 var
   ServerPage: TInputQueryWizardPage;
   AdminPage: TInputQueryWizardPage;
+
+// หยุดการติดตั้งแบบเงียบถ้าโปรแกรมหน้าจอยังเปิดอยู่
+//
+// AppMutex ข้างบนขอให้ผู้ใช้ปิดโปรแกรมก่อน ซึ่งใช้ได้ดีตอนติดตั้งด้วยมือ
+// แต่ตอนติดตั้งแบบเงียบพร้อม /SUPPRESSMSGBOXES ตัวติดตั้งจะถือว่าผู้ใช้กดตกลง
+// แล้วเดินหน้าต่อ ผลคือโปรแกรมหน้าจอไม่ถูกอัปเดตแต่รายงานว่าสำเร็จ
+//
+// การติดตั้งแบบเงียบมักใช้ตอนปล่อยอัตโนมัติซึ่งไม่มีคนนั่งดู จึงต้องล้มให้ชัด
+// ดีกว่าปล่อยให้ได้เวอร์ชันผสมโดยไม่มีใครรู้
+function InitializeSetup(): Boolean;
+begin
+  Result := True;
+
+  // ต้องระบุทั้งสองชื่อ เพราะ CheckForMutexes ไม่ได้เติม Global\ ให้เองเหมือน AppMutex
+  if CheckForMutexes('AstarLivingClient,Global\AstarLivingClient') and WizardSilent() then
+  begin
+    Log('พบโปรแกรมหน้าจอเปิดค้างอยู่ ระหว่างติดตั้งแบบเงียบ จึงหยุดการติดตั้ง');
+    SuppressibleMsgBox(
+      'โปรแกรม A star Living เปิดค้างอยู่' + #13#10#13#10 +
+      'ตัวติดตั้งเขียนทับไฟล์ที่กำลังใช้งานไม่ได้ กรุณาปิดโปรแกรมก่อนแล้วติดตั้งใหม่',
+      mbError, MB_OK, IDOK);
+    Result := False;
+  end;
+end;
 
 procedure InitializeWizard;
 begin
