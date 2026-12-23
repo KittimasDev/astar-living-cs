@@ -85,6 +85,8 @@ Source: "..\..\artifacts\client\AstarLiving-win-Setup.exe"; DestDir: "{app}\boot
 Name: "{commonappdata}\AstarLiving";          Permissions: users-readexec
 Name: "{commonappdata}\AstarLiving\config"
 Name: "{commonappdata}\AstarLiving\logs"
+; สิทธิ์ของโฟลเดอร์นี้ถูกรัดด้วย icacls ใน [Run] ไม่ใช่ตรงนี้
+; เพราะ Permissions: ของ Inno เพิ่มสิทธิ์ได้อย่างเดียว ลบสิทธิ์ที่สืบทอดมาไม่ได้
 Name: "{commonappdata}\AstarLiving\backups"
 Name: "{commonappdata}\AstarLiving\uploads"
 ; โฟลเดอร์ที่บริการอัปเดตวางไฟล์ไว้ให้เครื่องลูกดึง
@@ -116,6 +118,21 @@ Filename: "{app}\setup\AstarLiving.Setup.exe"; \
     Parameters: "set-admin --config-dir ""{commonappdata}\AstarLiving\config"" --username ""{code:GetAdminUser}"" --password ""{code:GetAdminPassword}"" --project ""{code:GetProjectName}"""; \
     StatusMsg: "กำลังตั้งบัญชีผู้ดูแลระบบ..."; \
     Components: api; Tasks: not demodata; Flags: runhidden waituntilterminated
+
+; รัดสิทธิ์โฟลเดอร์ไฟล์สำรองก่อนบริการเริ่มทำงาน
+;
+; ไฟล์ในนี้มีข้อมูลส่วนบุคคลของลูกบ้านทั้งโครงการและรหัสผ่านที่เข้ารหัสไว้ของผู้ใช้ทุกคน
+; โฟลเดอร์แม่ตั้ง users-readexec ไว้ ซึ่งสืบทอดลงมา แปลว่าใครที่ล็อกอินเครื่องแม่ได้
+; ก็คัดลอกไฟล์สำรองออกไปได้ทั้งก้อน
+;
+; /inheritance:r ตัดสิทธิ์ที่สืบทอดมาทิ้ง แล้วให้ใหม่เฉพาะบัญชีที่ต้องใช้จริง
+; ใช้ SID ไม่ใช่ชื่อบัญชี เพราะชื่อถูกแปลเป็นภาษาไทยบน Windows ภาษาไทย
+;   S-1-5-18      LocalSystem คือบัญชีที่บริการรันอยู่ ต้องอ่านเขียนได้
+;   S-1-5-32-544  Administrators ไว้ให้ผู้ดูแลเข้าถึงตอนกู้ระบบ
+Filename: "{sys}\icacls.exe"; \
+    Parameters: """{commonappdata}\AstarLiving\backups"" /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F /grant:r *S-1-5-32-544:(OI)(CI)F"; \
+    StatusMsg: "กำลังตั้งสิทธิ์โฟลเดอร์ไฟล์สำรอง..."; \
+    Components: api; Flags: runhidden waituntilterminated
 
 Filename: "{sys}\sc.exe"; \
     Parameters: "create ""{#ServiceName}"" binPath= ""{app}\api\current\AstarLiving.Api.exe"" start= auto"; \

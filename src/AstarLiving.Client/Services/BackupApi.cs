@@ -98,6 +98,67 @@ public sealed class BackupApi(IHttpClientFactory factory)
     }
 
     /// <summary>
+    /// ส่งไฟล์ไปให้เครื่องแม่ตรวจก่อนกู้คืน ขั้นนี้ยังไม่แตะข้อมูลของจริง
+    ///
+    /// ส่งแบบสตรีม ไม่อ่านทั้งไฟล์เข้าหน่วยความจำ เพราะไฟล์สำรองใหญ่ได้หลายร้อยเมกะไบต์
+    /// </summary>
+    public async Task<RestorePreviewResponse> PreviewRestoreAsync(
+        string filePath, CancellationToken ct = default)
+    {
+        using var http = factory.CreateClient(ClientName);
+
+        await using var file = new FileStream(
+            filePath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
+
+        using var content = new MultipartFormDataContent();
+        using var fileContent = new StreamContent(file, 81920);
+
+        content.Add(fileContent, "file", Path.GetFileName(filePath));
+
+        using var response = await http.PostAsync($"{BasePath}/restore/preview", content, ct);
+
+        await EnsureSuccessAsync(response, ct);
+
+        return await response.Content.ReadFromJsonAsync<RestorePreviewResponse>(AstarJson.Options, ct)
+            ?? throw new ApiException("เครื่องแม่ข่ายตอบกลับข้อมูลว่างเปล่า");
+    }
+
+    /// <summary>
+    /// สั่งกู้คืนจริง
+    ///
+    /// เครื่องแม่จะตอบกลับก่อนกู้คืนเสร็จ เพราะขั้นต่อไปคือหยุดบริการลง
+    /// หลังเรียกเส้นนี้สำเร็จ ให้ถือว่าเครื่องแม่กำลังจะดับชั่วคราว
+    /// </summary>
+    public async Task<RestoreStartedResponse> StartRestoreAsync(
+        string token, string confirmation, CancellationToken ct = default)
+    {
+        using var http = factory.CreateClient(ClientName);
+
+        using var response = await http.PostAsJsonAsync(
+            $"{BasePath}/restore/{token}",
+            new RestoreStartRequest { Confirmation = confirmation },
+            AstarJson.Options,
+            ct);
+
+        await EnsureSuccessAsync(response, ct);
+
+        return await response.Content.ReadFromJsonAsync<RestoreStartedResponse>(AstarJson.Options, ct)
+            ?? throw new ApiException("เครื่องแม่ข่ายตอบกลับข้อมูลว่างเปล่า");
+    }
+
+    /// <summary>อ่านผลการกู้คืนล่าสุด เรียกหลังเครื่องแม่กลับมาทำงาน</summary>
+    public async Task<RestoreResultResponse> GetRestoreResultAsync(CancellationToken ct = default)
+    {
+        using var http = factory.CreateClient(ClientName);
+        using var response = await http.GetAsync($"{BasePath}/restore/result", ct);
+
+        await EnsureSuccessAsync(response, ct);
+
+        return await response.Content.ReadFromJsonAsync<RestoreResultResponse>(AstarJson.Options, ct)
+            ?? throw new ApiException("เครื่องแม่ข่ายตอบกลับข้อมูลว่างเปล่า");
+    }
+
+    /// <summary>
     /// เครื่องแม่ตอบข้อผิดพลาดมาเป็น JSON ที่มีข้อความไทยอยู่ข้างใน
     /// ต้องแกะออกมาแสดง ไม่ใช่โยนรหัสสถานะเปล่า ๆ ให้ผู้ใช้
     /// </summary>

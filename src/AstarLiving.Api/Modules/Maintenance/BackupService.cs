@@ -70,6 +70,40 @@ public sealed class BackupService(
         };
     }
 
+    /// <summary>
+    /// สำรองของเดิมไว้ก่อนกู้คืนทับ คืนที่อยู่ไฟล์บนเครื่องแม่
+    ///
+    /// ต่างจาก <see cref="CreateAsync"/> ตรงที่ไม่สร้างบัตรผ่านดาวน์โหลดและไม่ตัดอายุ
+    /// ไฟล์นี้ต้องอยู่ยาวจนกว่าจะแน่ใจว่าข้อมูลที่กู้คืนมาใช้งานได้จริง
+    /// </summary>
+    public async Task<string> CreateForRestoreAsync(CancellationToken ct)
+    {
+        var backup = _options.Backup;
+
+        if (!File.Exists(backup.PgDumpPath))
+        {
+            throw AppException.ServiceUnavailable(
+                "สำรองข้อมูลเดิมก่อนกู้คืนไม่ได้เพราะไม่พบเครื่องมือสำรองฐานข้อมูล " +
+                "ระบบจึงไม่ดำเนินการต่อ เพื่อไม่ให้ข้อมูลปัจจุบันหายโดยไม่มีทางย้อนกลับ");
+        }
+
+        var now = new DateTimeOffset(calendar.NowBangkok, TimeSpan.FromHours(7));
+        var folder = Path.Combine(backup.BackupRoot, "before-restore");
+
+        Directory.CreateDirectory(folder);
+        EnsureEnoughDiskSpace(folder);
+
+        var target = Path.Combine(folder, PgDumpCommand.BuildFileName(now));
+
+        await RunPgDumpAsync(target, backup, ct);
+
+        logger.LogWarning(
+            "สำรองข้อมูลเดิมก่อนกู้คืนไว้ที่ {Path} ขนาด {Size} ไบต์",
+            target, new FileInfo(target).Length);
+
+        return target;
+    }
+
     private async Task RunPgDumpAsync(string target, BackupOptions backup, CancellationToken ct)
     {
         var startInfo = new ProcessStartInfo(backup.PgDumpPath)

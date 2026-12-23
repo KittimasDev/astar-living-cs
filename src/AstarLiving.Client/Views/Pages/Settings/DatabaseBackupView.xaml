@@ -62,6 +62,33 @@
                 </StackPanel>
             </Border>
 
+            <!-- กู้คืนข้อมูล แยกการ์ดและใช้สีเตือนเพราะผลของการกดผิดคือข้อมูลจริงหายทั้งโครงการ -->
+            <Border Background="{StaticResource SurfaceBrush}" BorderBrush="#FFFFCCC7"
+                    BorderThickness="1" CornerRadius="12" Padding="24,20,24,20" Margin="0,16,0,0">
+                <StackPanel>
+                    <TextBlock Text="กู้คืนข้อมูลจากไฟล์สำรอง" Style="{StaticResource FormHeading}"
+                               HorizontalAlignment="Left" Margin="0,0,0,6" />
+
+                    <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" MaxWidth="760"
+                               Text="ใช้เมื่อข้อมูลเสียหายหรือสูญหาย ระบบจะนำข้อมูลในไฟล์สำรองมาแทนที่ข้อมูลทั้งหมดที่มีอยู่ตอนนี้ รวมถึงบัญชีผู้ใช้ทุกบัญชี" />
+
+                    <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" MaxWidth="760" Margin="0,6,0,0"
+                               Foreground="{StaticResource DangerBrush}"
+                               Text="ระหว่างกู้คืน ระบบจะหยุดให้บริการราวหนึ่งถึงสองนาที และผู้ใช้คนอื่นที่กำลังใช้งานอยู่จะหลุดออกจากระบบ ก่อนทับข้อมูล ระบบจะสำรองข้อมูลปัจจุบันไว้ให้โดยอัตโนมัติ" />
+
+                    <Button Style="{StaticResource SecondaryButton}" Height="42" MinWidth="220"
+                            HorizontalAlignment="Left" Margin="0,18,0,0"
+                            Command="{Binding RestoreCommand}">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource IconPath}" Data="{StaticResource IconWarning}"
+                                  Stroke="{StaticResource DangerBrush}" Width="16" Height="16" />
+                            <TextBlock Text="เลือกไฟล์แล้วกู้คืนข้อมูล" Margin="8,0,0,0"
+                                       Foreground="{StaticResource DangerBrush}" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Border>
+
             <!-- สถานะระบบ -->
             <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}"
                     BorderThickness="1" CornerRadius="12" Padding="24,20,24,20" Margin="0,16,0,0">

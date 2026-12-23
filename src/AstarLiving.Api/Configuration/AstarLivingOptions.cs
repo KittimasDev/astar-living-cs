@@ -54,6 +54,32 @@ public class BackupOptions
 
     /// <summary>อายุของ token ดาวน์โหลด สั้นเพราะไฟล์มีข้อมูลส่วนบุคคลทั้งหมู่บ้าน</summary>
     public TimeSpan TokenTtl { get; set; } = TimeSpan.FromMinutes(15);
+
+    /// <summary>ที่อยู่ของ pg_restore.exe มากับ PostgreSQL ชุดเดียวกับ pg_dump</summary>
+    public string PgRestorePath { get; set; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+        "AstarLiving", "pgsql", "bin", "pg_restore.exe");
+
+    /// <summary>
+    /// ที่อยู่ของเครื่องมือที่ทำหน้าที่กู้คืนจริง
+    ///
+    /// ต้องเป็นโปรเซสแยก เพราะขั้นตอนกู้คืนต้องหยุดบริการ API ลงก่อน
+    /// ซึ่งบริการจะสั่งหยุดตัวเองระหว่างกำลังตอบคำขออยู่ไม่ได้
+    /// </summary>
+    public string RestoreToolPath { get; set; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+        "AstarLiving", "setup", "AstarLiving.Setup.exe");
+
+    /// <summary>ชื่อบริการที่ต้องหยุดก่อนกู้คืนและเริ่มใหม่หลังเสร็จ</summary>
+    public string ApiServiceName { get; set; } = "AstarLiving API";
+
+    /// <summary>โฟลเดอร์พักไฟล์ที่ผู้ใช้อัปโหลดเข้ามาเพื่อกู้คืน</summary>
+    public string RestoreStagingDirectory { get; set; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+        "AstarLiving", "backups", "restore");
+
+    /// <summary>ขนาดไฟล์สูงสุดที่ยอมรับ กันคนอัปโหลดไฟล์ผิดจนดิสก์เต็ม</summary>
+    public long MaxRestoreFileBytes { get; set; } = 4L * 1024 * 1024 * 1024;
 }
 
 public class DatabaseOptions

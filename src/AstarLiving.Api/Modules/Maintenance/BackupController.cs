@@ -6,6 +6,7 @@ using AstarLiving.Infrastructure.Persistence;
 using AstarLiving.Shared.Contracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Server.Kestrel.Core.Features;
 
 namespace AstarLiving.Api.Modules.Maintenance;
@@ -22,6 +23,7 @@ namespace AstarLiving.Api.Modules.Maintenance;
 [Tags("System")]
 public class BackupController(
     BackupService backups,
+    RestoreService restores,
     SystemStatusService status,
     BackupArtifactStore store,
     AstarLivingDbContext db,
@@ -74,6 +76,102 @@ public class BackupController(
             FileOptions.Asynchronous | FileOptions.DeleteOnClose);
 
         return File(stream, "application/octet-stream", artifact.FileName, enableRangeProcessing: false);
+    }
+
+    /// <summary>
+    /// ตรวจไฟล์สำรองที่อัปโหลดมา โดยยังไม่แตะฐานข้อมูลเลย
+    ///
+    /// คืนรายการตารางที่พบให้ผู้ใช้ดูก่อนว่าหยิบไฟล์ถูกตัวไหม
+    /// พร้อมข้อความยืนยันที่ต้องพิมพ์ในขั้นต่อไป
+    /// </summary>
+    [HttpPost("restore/preview")]
+    [RequestSizeLimit(4L * 1024 * 1024 * 1024)]
+    public async Task<RestorePreviewResponse> PreviewRestore(IFormFile file, CancellationToken ct)
+    {
+        if (file is null || file.Length == 0)
+        {
+            throw AppException.BadRequest("กรุณาเลือกไฟล์สำรอง");
+        }
+
+        var user = currentUser.Require();
+        var project = await db.Projects
+            .Where(p => p.Id == user.ProjectId)
+            .Select(p => p.Name)
+            .FirstOrDefaultAsync(ct);
+
+        // ใช้ชื่อโครงการเป็นข้อความยืนยัน เพราะเป็นข้อความที่ผู้ใช้ต้องอ่านจากหน้าจอ
+        // แล้วพิมพ์เอง จะกดผ่านรัว ๆ โดยไม่ได้อ่านไม่ได้
+        var phrase = string.IsNullOrWhiteSpace(project) ? "ยืนยันการกู้คืน" : project;
+
+        await using var stream = file.OpenReadStream();
+
+        return await restores.PreviewAsync(stream, file.FileName, phrase, ct);
+    }
+
+    /// <summary>
+    /// สั่งกู้คืนจริง
+    ///
+    /// คำขอนี้จะคืนค่าก่อนที่การกู้คืนจะเสร็จ เพราะขั้นตอนถัดไปคือหยุดบริการนี้ลง
+    /// หน้าจอต้องรอจนบริการกลับมาแล้วไปอ่านผลที่ restore/result
+    /// </summary>
+    [HttpPost("restore/{token:length(32)}")]
+    public async Task<RestoreStartedResponse> StartRestore(
+        string token, [FromBody] RestoreStartRequest request, CancellationToken ct)
+    {
+        if (!Guid.TryParseExact(token, "N", out var parsed))
+        {
+            throw AppException.NotFound("ไม่พบไฟล์ที่ตรวจไว้ กรุณาเลือกไฟล์ใหม่อีกครั้ง");
+        }
+
+        var user = currentUser.Require();
+
+        // เขียนบันทึกก่อนเริ่ม เพราะหลังจากนี้บริการจะหยุด
+        // ถ้าเขียนทีหลังจะไม่มีโอกาสได้เขียนเลย
+        await WriteRestoreLogAsync(user, ct);
+
+        return await restores.StartAsync(parsed, request.Confirmation, user, ct);
+    }
+
+    /// <summary>
+    /// ผลการกู้คืนครั้งล่าสุด หน้าจอเรียกหลังบริการกลับมาทำงาน
+    ///
+    /// เส้นนี้ทำสองอย่าง นอกจากคืนผลแล้วยังเขียนบันทึกการกู้คืนลงฐานข้อมูลที่กู้คืนมาใหม่
+    /// เพราะแถวบันทึกที่เขียนไว้ก่อนกู้คืนหายไปพร้อมข้อมูลเดิมเสมอ
+    /// </summary>
+    [HttpGet("restore/result")]
+    public async Task<RestoreResultResponse> RestoreResult(CancellationToken ct)
+    {
+        var pending = restores.TakePendingAudit();
+
+        if (pending is not null)
+        {
+            db.ActivityLogs.Add(new ActivityLog
+            {
+                UserId = pending.UserId,
+                ProjectId = currentUser.Require().ProjectId,
+                Action = $"RESTORE COMPLETED ({pending.Status}) {pending.FinishedAt}",
+                TargetTable = "backup",
+                Timestamp = calendar.NowBangkok,
+            });
+
+            await db.SaveChangesAsync(ct);
+        }
+
+        return restores.ReadLastResult();
+    }
+
+    private async Task WriteRestoreLogAsync(CurrentUser user, CancellationToken ct)
+    {
+        db.ActivityLogs.Add(new ActivityLog
+        {
+            UserId = user.UserId,
+            ProjectId = user.ProjectId,
+            Action = "RESTORE v1/system/backup/restore",
+            TargetTable = "backup",
+            Timestamp = calendar.NowBangkok,
+        });
+
+        await db.SaveChangesAsync(ct);
     }
 
     private async Task WriteDownloadLogAsync(BackupArtifact artifact, CurrentUser user, CancellationToken ct)

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using AstarLiving.Shared.Security;
+using AstarLiving.Setup;
 
 // เครื่องมือบรรทัดคำสั่งที่ตัวติดตั้งเรียกใช้
 // แยกออกมาจากตัว API เพราะต้องทำงานตอนที่ API ยังไม่ถูกติดตั้งเป็นบริการ
@@ -11,6 +12,8 @@ using AstarLiving.Shared.Security;
 //   AstarLiving.Setup read-secret --file <path>
 //   AstarLiving.Setup set-admin --config-dir <dir> --username <user> --password <pw> [--project <name>]
 //   AstarLiving.Setup enable-demo-data --config-dir <dir>
+//   AstarLiving.Setup restore-database --dump <file> --result <file> --pg-restore <exe>
+//                                      --service <name> --password <pw> --args <รายการคั่นด้วย 0x1f>
 
 return args.FirstOrDefault() switch
 {
@@ -20,6 +23,7 @@ return args.FirstOrDefault() switch
     "read-secret" => ReadSecret(args),
     "set-admin" => SetAdmin(args),
     "enable-demo-data" => EnableDemoData(args),
+    "restore-database" => RestoreDatabase.Run(args),
     _ => Usage(),
 };
 

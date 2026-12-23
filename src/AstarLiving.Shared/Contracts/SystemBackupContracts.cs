@@ -62,3 +62,55 @@ public class BackupCreatedResponse
 
     public DateTimeOffset ExpiresAt { get; set; }
 }
+
+/// <summary>
+/// ผลตรวจไฟล์สำรองก่อนกู้คืน
+///
+/// ขั้นตอนตรวจแยกจากขั้นตอนกู้คืนโดยตั้งใจ เพื่อให้ผู้ใช้ได้เห็นว่าไฟล์ที่เลือกมา
+/// มีอะไรอยู่ข้างในก่อนจะตัดสินใจทับข้อมูลของจริง
+/// </summary>
+public class RestorePreviewResponse
+{
+    /// <summary>บัตรผ่านสำหรับสั่งกู้คืนไฟล์นี้ หมดอายุตามเวลาที่กำหนด</summary>
+    public string Token { get; set; } = string.Empty;
+
+    public string FileName { get; set; } = string.Empty;
+
+    public long SizeBytes { get; set; }
+
+    /// <summary>จำนวนตารางที่มีข้อมูลอยู่ในไฟล์</summary>
+    public int TableCount { get; set; }
+
+    /// <summary>ชื่อตารางหลักที่พบ ใช้แสดงให้ผู้ใช้ดูว่าหยิบไฟล์ถูกตัวไหม</summary>
+    public List<string> Tables { get; set; } = [];
+
+    /// <summary>ข้อความยืนยันที่ผู้ใช้ต้องพิมพ์ให้ตรงก่อนจึงจะกู้คืนได้</summary>
+    public string ConfirmationPhrase { get; set; } = string.Empty;
+}
+
+/// <summary>คำสั่งกู้คืน ต้องแนบข้อความยืนยันที่พิมพ์เองมาด้วย</summary>
+public class RestoreStartRequest
+{
+    public string Confirmation { get; set; } = string.Empty;
+}
+
+/// <summary>ผลการสั่งกู้คืน บอกแค่ว่าเริ่มแล้ว ไม่ใช่ว่าเสร็จแล้ว</summary>
+public class RestoreStartedResponse
+{
+    /// <summary>ที่อยู่ไฟล์สำรองอัตโนมัติที่ระบบทำไว้ก่อนทับข้อมูล</summary>
+    public string SafetyBackupPath { get; set; } = string.Empty;
+
+    /// <summary>เวลาที่คาดว่าบริการจะกลับมา ใช้ตั้งเวลารอบนหน้าจอ</summary>
+    public int EstimatedSeconds { get; set; }
+}
+
+/// <summary>ผลการกู้คืนครั้งล่าสุด อ่านได้หลังบริการกลับมาทำงาน</summary>
+public class RestoreResultResponse
+{
+    /// <summary>success, failed หรือ none เมื่อยังไม่เคยกู้คืน</summary>
+    public string Status { get; set; } = "none";
+
+    public string Message { get; set; } = string.Empty;
+
+    public DateTimeOffset? FinishedAt { get; set; }
+}

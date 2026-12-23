@@ -144,6 +144,7 @@ builder.Services.AddScoped<AstarLiving.Api.Modules.Printing.PrintService>();
 // เพราะมันถือทั้งตารางบัตรผ่านและตัวกันไม่ให้สำรองซ้อนกันของทั้งเครื่อง
 builder.Services.AddSingleton<AstarLiving.Api.Modules.Maintenance.BackupArtifactStore>();
 builder.Services.AddScoped<AstarLiving.Api.Modules.Maintenance.BackupService>();
+builder.Services.AddScoped<AstarLiving.Api.Modules.Maintenance.RestoreService>();
 builder.Services.AddScoped<AstarLiving.Api.Modules.Maintenance.SystemStatusService>();
 
 // ─── การยืนยันตัวตนและสิทธิ์ ─────────────────────────────────────────────────
