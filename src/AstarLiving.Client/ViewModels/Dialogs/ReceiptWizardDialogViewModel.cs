@@ -158,11 +158,16 @@ public sealed partial class ReceiptWizardDialogViewModel : DialogViewModel<bool>
     {
         var keyword = ResidentSearch.Trim();
 
+        // ค้นด้วยชื่อเท่านั้น ไม่ใช่บ้านเลขที่
+        //
+        // ระบบเดิมส่งคำค้นไปเป็น full_name อย่างเดียว แล้วหลังบ้านเทียบด้วย
+        // ILike('%คำค้น%') กับชื่อเท่านั้น ตรงนี้เคยเทียบบ้านเลขที่ให้ด้วยซึ่งสะดวกกว่า
+        // แต่ทำให้ผลลัพธ์ไม่ตรงกับระบบเดิม จึงตัดออกตามที่ตกลงกันไว้ (ดูเอกสารข้อ ข15)
         var filtered = string.IsNullOrEmpty(keyword)
             ? _allResidents
-            : _allResidents.Where(r =>
-                r.HouseNo.Contains(keyword, StringComparison.OrdinalIgnoreCase)
-                || r.FullName.Contains(keyword, StringComparison.OrdinalIgnoreCase)).ToList();
+            : _allResidents
+                .Where(r => r.FullName.Contains(keyword, StringComparison.OrdinalIgnoreCase))
+                .ToList();
 
         Residents.Clear();
         foreach (var r in filtered) Residents.Add(r);

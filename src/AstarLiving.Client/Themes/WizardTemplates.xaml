@@ -44,7 +44,7 @@
             <!-- ขั้นที่ 1: เลือกบ้าน -->
             <StackPanel Visibility="{Binding IsStep1, Converter={StaticResource BoolToVisibility}}">
                 <TextBox Style="{StaticResource PillTextBox}" Height="40" Margin="0,0,0,12"
-                         b:Placeholder.Text="ค้นหาบ้านเลขที่หรือชื่อ"
+                         b:Placeholder.Text="ค้นหาชื่อลูกบ้าน"
                          Text="{Binding ResidentSearch, UpdateSourceTrigger=PropertyChanged}" />
 
                 <Border BorderBrush="{StaticResource BorderLightBrush}" BorderThickness="1" CornerRadius="8">
