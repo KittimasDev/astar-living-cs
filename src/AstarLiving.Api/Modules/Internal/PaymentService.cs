@@ -83,22 +83,34 @@ public class PaymentService(
 
     /// <summary>
     /// GET /v1/projects/:project_id/payments/residents
+    /// และ /v1/projects/:project_id/receipts/residents ซึ่งบังคับ type เป็น RECEIPT
+    ///
     /// type = RECEIPT  : บ้านที่ยังมีงวดค้าง (ใช้ในหน้าออกใบเสร็จ)
-    /// นอกนั้น          : บ้านที่ไม่มีงวดค้างแบบปกติเหลืออยู่
+    /// นอกนั้น          : บ้านที่ไม่มีงวดค้างแบบปกติเหลืออยู่ (ใช้ตอนออกใบแจ้งหนี้)
+    ///
+    /// งวดจ่ายล่วงหน้าถูกนับต่างกันในสองโหมด และต้องเป็นแบบนี้
+    ///   ออกใบแจ้งหนี้  ตัดงวดล่วงหน้าทิ้ง เพราะไม่ใช่หนี้ค้างของงวดปกติ
+    ///   ออกใบเสร็จ     นับงวดล่วงหน้าด้วย เพราะเป็นเงินที่ยังเก็บไม่ได้เหมือนกัน
+    ///
+    /// ถ้าตัดงวดล่วงหน้าทิ้งในโหมดออกใบเสร็จด้วย บ้านที่ค้างเฉพาะงวดล่วงหน้า
+    /// จะไม่ขึ้นในขั้นเลือกบ้าน ทั้งที่ขั้นเลือกงวดถัดไปยอมให้เลือกงวดนั้นได้
+    /// ผลคือเดินไปขั้นนั้นไม่ได้เลย และต่างจากระบบเดิมด้วย
     /// </summary>
     public async Task<ApiResponse<IReadOnlyList<ResidentBrief>>> GetResidentsAsync(
         int projectId, PaymentFilterQuery filter, CancellationToken ct)
     {
+        var forReceipt = filter.Type == PaymentFilterType.RECEIPT;
+
         var unpaid = _db.Payments.AsNoTracking()
             .Where(p => p.Resident.ProjectId == projectId
-                        && !p.Advance
+                        && (forReceipt || !p.Advance)
                         && p.Status != PaymentStatus.PAID
                         && p.Status != PaymentStatus.CANCELLED)
             .Select(p => p.ResidentId);
 
         var residents = _db.Residents.AsNoTracking().Where(r => r.ProjectId == projectId);
 
-        residents = filter.Type == PaymentFilterType.RECEIPT
+        residents = forReceipt
             ? residents.Where(r => unpaid.Contains(r.Id))
             : residents.Where(r => !unpaid.Contains(r.Id));
 
