@@ -166,7 +166,7 @@ public class UserService(AstarLivingDbContext db, AuditStamp audit)
         var user = await ScopeToProject(_db.Users, current).FirstOrDefaultAsync(u => u.Id == id, ct);
         if (user is not null)
         {
-            _audit.StampDelete(user, current.UserId);
+            _audit.StampSoftDelete(user, current.UserId);
             await _db.SaveChangesAsync(ct);
         }
 

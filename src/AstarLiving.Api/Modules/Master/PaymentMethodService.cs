@@ -74,20 +74,20 @@ public class PaymentMethodService(AstarLivingDbContext db, AuditStamp audit)
     }
 
     public async Task<ApiResponse<PaymentMethodResponse?>> UpdateAsync(
-        int id, UpsertPaymentMethodRequest request, CurrentUser current, CancellationToken ct)
+        int id, UpdatePaymentMethodRequest request, CurrentUser current, CancellationToken ct)
     {
         var method = await _db.PaymentMethods.FirstOrDefaultAsync(m => m.Id == id, ct);
         if (method is null) return ApiResponseFactory.NotFound<PaymentMethodResponse>();
 
-        var code = request.Code.Trim();
+        var code = request.Code?.Trim() ?? method.Code;
         if (code != method.Code && await _db.PaymentMethods.AnyAsync(m => m.Code == code && m.Id != id, ct))
         {
             throw AppException.Conflict($"รหัสวิธีการชำระเงิน \"{code}\" ถูกใช้งานแล้ว");
         }
 
         method.Code = code;
-        method.Name = request.Name.Trim();
-        method.Description = request.Description;
+        if (request.Name is not null) method.Name = request.Name.Trim();
+        if (request.Description is not null) method.Description = request.Description;
         if (request.Active is { } active) method.Active = active;
 
         _audit.StampUpdate(method, current.UserId);
@@ -101,7 +101,7 @@ public class PaymentMethodService(AstarLivingDbContext db, AuditStamp audit)
         var method = await _db.PaymentMethods.FirstOrDefaultAsync(m => m.Id == id, ct);
         if (method is not null)
         {
-            _audit.StampDelete(method, current.UserId);
+            _audit.StampSoftDelete(method, current.UserId);
             await _db.SaveChangesAsync(ct);
         }
 

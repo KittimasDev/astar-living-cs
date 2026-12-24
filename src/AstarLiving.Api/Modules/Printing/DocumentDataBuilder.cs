@@ -255,7 +255,8 @@ public class DocumentDataBuilder(
             var tokens = new Dictionary<string, string>
             {
                 ["resident_name"] = notice.Resident?.FullName ?? string.Empty,
-                ["amount"] = MoneyFormat.Fixed2(amount),
+                // ระบบเดิมแทนค่าตัวเลขดิบ (200 ไม่ใช่ 200.00)
+                ["amount"] = amount.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture),
             };
 
             documents.Add(new CollectionDocumentModel
@@ -271,7 +272,10 @@ public class DocumentDataBuilder(
                     [
                         new CollectionLine
                         {
-                            Date = ThaiCalendar.ToThaiDate(notice.NoticeDate),
+                            // ระบบเดิมแสดงวันที่ออกใบแจ้งหนี้ ใบที่ไม่มีเวลาสร้างใช้วันที่ทวงถามแทนการปล่อยว่าง
+                            Date = notice.Payment?.CreatedAt is { } issued
+                                ? ThaiCalendar.ToThaiDate(issued.ToOffset(TimeSpan.FromHours(7)).DateTime)
+                                : ThaiCalendar.ToThaiDate(notice.NoticeDate),
                             InvoiceNo = notice.Payment?.InvNo ?? string.Empty,
                             Name = $"ค่าทวงถาม ({ThaiCalendar.FormatThaiMonthYear(previous.Month, previous.Year)})",
                             Amount = amount,

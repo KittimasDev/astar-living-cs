@@ -138,7 +138,8 @@ public class ResidentService(AstarLivingDbContext db, AuditStamp audit)
         if (request.Active is { } active) resident.Active = active;
 
         // ระบบเดิมลืมตั้ง updated_by ในเส้นทางนี้ ระบบใหม่บันทึกให้ครบเพื่อให้ตรวจย้อนหลังได้
-        _audit.StampUpdate(resident, current.UserId);
+        // ระบบเดิมแก้ลูกบ้านโดยไม่บันทึก updated_by คงไว้ให้ข้อมูลในฐานเหมือนกัน
+        resident.UpdatedAt = _audit.Now;
         await _db.SaveChangesAsync(ct);
 
         return ApiResponseFactory.Create<ResidentResponse?>(HttpStatusCatalog.Ok, ToResponse(resident));
@@ -150,7 +151,7 @@ public class ResidentService(AstarLivingDbContext db, AuditStamp audit)
         if (resident is not null)
         {
             EnsureProjectAccess(current, resident.ProjectId);
-            _audit.StampDelete(resident, current.UserId);
+            _audit.StampSoftDelete(resident, current.UserId);
             await _db.SaveChangesAsync(ct);
         }
 

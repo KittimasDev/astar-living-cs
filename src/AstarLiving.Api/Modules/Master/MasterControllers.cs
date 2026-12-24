@@ -42,7 +42,7 @@ public class PaymentMethodController(PaymentMethodService service, ICurrentUserA
 
     [HttpPatch("{id:int}")]
     public Task<ApiResponse<PaymentMethodResponse?>> Update(
-        int id, [FromBody] UpsertPaymentMethodRequest request, CancellationToken ct) =>
+        int id, [FromBody] UpdatePaymentMethodRequest request, CancellationToken ct) =>
         _service.UpdateAsync(id, request, _currentUser.Require(), ct);
 
     [HttpDelete("{id:int}")]
@@ -132,7 +132,7 @@ public class NoticeTemplateController(NoticeTemplateService service, ICurrentUse
 
     [HttpPatch("{id:int}")]
     public Task<ApiResponse<NoticeTemplateResponse?>> Update(
-        int id, [FromBody] UpsertNoticeTemplateRequest request, CancellationToken ct) =>
+        int id, [FromBody] UpdateNoticeTemplateRequest request, CancellationToken ct) =>
         _service.UpdateAsync(id, request, _currentUser.Require(), ct);
 
     [HttpDelete("{id:int}")]

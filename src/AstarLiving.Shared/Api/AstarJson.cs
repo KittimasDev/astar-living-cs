@@ -21,8 +21,11 @@ public static class AstarJson
         options.DefaultIgnoreCondition = JsonIgnoreCondition.Never;
         options.Converters.Add(new JsonStringEnumConverter());
 
-        // ตัวเลขทศนิยมของเงินต้องไม่ถูกแปลงเป็น exponent
-        options.NumberHandling = JsonNumberHandling.Strict;
+        // ตอนอ่าน รับตัวเลขที่ส่งมาเป็นข้อความด้วย ("2275") เพราะหน้าเว็บของระบบเดิม
+        // ส่ง total_amount และ discount_rate เป็นข้อความ (ระบบเดิมบังคับแบบนั้นด้วยซ้ำ)
+        // เคยตั้งเป็น Strict ทำให้หน้าเว็บออกใบเสร็จและใบแจ้งหนี้ล่วงหน้าไม่ได้เลย
+        // ตอนเขียนยังส่งเป็นตัวเลขเหมือนเดิม ค่านี้ไม่กระทบการเขียน
+        options.NumberHandling = JsonNumberHandling.AllowReadingFromString;
     }
 
     /// <summary>ชุดตัวเลือกสำเร็จรูปสำหรับฝั่งที่เรียก JsonSerializer ตรง ๆ</summary>

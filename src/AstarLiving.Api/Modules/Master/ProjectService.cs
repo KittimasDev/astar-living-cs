@@ -59,6 +59,8 @@ public class ProjectService(
         // ระบบเดิมใช้ createDefaultNonActive() ตอนสร้างโครงการ จึงไม่ได้บันทึก created_by ของโครงการ
         // แต่บันทึกใน settings และ notice_template ที่สร้างตามมา — คงพฤติกรรมนี้ไว้
         project.CreatedAt = _audit.Now;
+        project.CreatedBy = current.UserId;
+        project.UpdatedBy = current.UserId;
         project.UpdatedAt = _audit.Now;
 
         _db.Projects.Add(project);
@@ -144,7 +146,7 @@ public class ProjectService(
         var project = await _db.Projects.FirstOrDefaultAsync(p => p.Id == id, ct);
         if (project is not null)
         {
-            _audit.StampDelete(project, current.UserId);
+            _audit.StampSoftDelete(project, current.UserId);
             await _db.SaveChangesAsync(ct);
         }
 

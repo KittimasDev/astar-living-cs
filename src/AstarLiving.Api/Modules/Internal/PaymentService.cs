@@ -293,7 +293,7 @@ public class PaymentService(
         var payment = await _db.Payments.FirstOrDefaultAsync(p => p.Id == id, ct);
         if (payment is not null)
         {
-            _audit.StampDelete(payment, current.UserId);
+            _audit.StampSoftDelete(payment, current.UserId);
             await _db.SaveChangesAsync(ct);
         }
 

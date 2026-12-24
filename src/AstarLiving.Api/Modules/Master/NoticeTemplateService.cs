@@ -89,7 +89,7 @@ public class NoticeTemplateService(AstarLivingDbContext db, AuditStamp audit)
     }
 
     public async Task<ApiResponse<NoticeTemplateResponse?>> UpdateAsync(
-        int id, UpsertNoticeTemplateRequest request, CurrentUser current, CancellationToken ct)
+        int id, UpdateNoticeTemplateRequest request, CurrentUser current, CancellationToken ct)
     {
         var template = await _db.NoticeTemplates.FirstOrDefaultAsync(t => t.Id == id, ct);
         if (template is null) return ApiResponseFactory.NotFound<NoticeTemplateResponse>();
@@ -114,7 +114,7 @@ public class NoticeTemplateService(AstarLivingDbContext db, AuditStamp audit)
         var template = await _db.NoticeTemplates.FirstOrDefaultAsync(t => t.Id == id, ct);
         if (template is not null)
         {
-            _audit.StampDelete(template, current.UserId);
+            _audit.StampSoftDelete(template, current.UserId);
             await _db.SaveChangesAsync(ct);
         }
 

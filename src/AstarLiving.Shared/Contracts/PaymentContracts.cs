@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using System.ComponentModel.DataAnnotations;
 using AstarLiving.Domain.Enums;
 
@@ -126,10 +127,21 @@ public class InvoicePeriodResponse
     public int Month { get; init; }
     public int Min { get; init; }
     public int Max { get; init; }
+
+    // ห้าชื่อนี้เป็น camelCase ตามที่ระบบเดิมส่งจริง
+    [JsonPropertyName("monthTH")]
     public string MonthTh { get; init; } = string.Empty;
+
+    [JsonPropertyName("isPayment")]
     public bool IsPayment { get; init; }
+
+    [JsonPropertyName("nextYear")]
     public int? NextYear { get; init; }
+
+    [JsonPropertyName("nextMonthTH")]
     public string? NextMonthTh { get; init; }
+
+    [JsonPropertyName("isSupplement")]
     public bool IsSupplement { get; init; }
 }
 
@@ -144,11 +156,23 @@ public class AdvanceInvoicePreviewRequest
 
 public class AdvanceInvoicePreviewResponse
 {
-    public ResidentBrief? Resident { get; init; }
-    /// <summary>ข้อความช่วงเดือน เช่น "ค่าส่วนกลางเดือน ม.ค. 69 - ธ.ค. 69"</summary>
-    public string Label { get; init; } = string.Empty;
-    public decimal UnitPrice { get; init; }
+    public AdvancePreviewResident Resident { get; init; } = new();
+    public AdvancePreviewSummary Summary { get; init; } = new();
+}
+
+public class AdvancePreviewResident
+{
+    public int Id { get; init; }
+    public string HouseNo { get; init; } = string.Empty;
+    public string Name { get; init; } = string.Empty;
+}
+
+public class AdvancePreviewSummary
+{
+    /// <summary>ข้อความช่วงเดือน เช่น "ม.ค. 69 - ธ.ค. 69"</summary>
+    public string Months { get; init; } = string.Empty;
     public int Units { get; init; }
+    public decimal PricePerUnit { get; init; }
     public decimal Total { get; init; }
 }
 
@@ -162,6 +186,7 @@ public class AdvanceInvoiceYearResponse
 public class AdvanceInvoiceMonthOption
 {
     public int Month { get; init; }
+    [JsonPropertyName("monthTH")]
     public string MonthTh { get; init; } = string.Empty;
     /// <summary>false = เดือนนี้มีงวดอยู่แล้ว เลือกไม่ได้</summary>
     public bool Active { get; init; }

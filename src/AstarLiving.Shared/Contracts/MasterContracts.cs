@@ -142,6 +142,19 @@ public class UpsertPaymentMethodRequest
     public bool? Active { get; set; } = true;
 }
 
+/// <summary>แก้บางฟิลด์ได้ เหมือน PartialType ของระบบเดิม</summary>
+public class UpdatePaymentMethodRequest
+{
+    [MaxLength(50)]
+    public string? Code { get; set; }
+
+    [MaxLength(255)]
+    public string? Name { get; set; }
+
+    public string? Description { get; set; }
+    public bool? Active { get; set; }
+}
+
 /// <summary>gv_notice_template — เทมเพลตใบทวงถาม (เนื้อหาเป็น HTML)</summary>
 public class NoticeTemplateResponse
 {
@@ -180,6 +193,24 @@ public class UpsertNoticeTemplateRequest
     public string? Remark { get; set; }
     public int? ProjectId { get; set; }
     public bool? Active { get; set; } = true;
+}
+
+/// <summary>แก้แบบใบทวงถามบางฟิลด์ได้ เหมือน PartialType ของระบบเดิม</summary>
+public class UpdateNoticeTemplateRequest
+{
+    [MaxLength(50)]
+    public string? TopicName { get; set; }
+
+    public string? IntroductionDetail { get; set; }
+    public string? AdditionalDetail { get; set; }
+    public string? ClosureText { get; set; }
+
+    [MaxLength(255)]
+    public string? ClosingWord { get; set; }
+
+    public string? Remark { get; set; }
+    public int? ProjectId { get; set; }
+    public bool? Active { get; set; }
 }
 
 /// <summary>

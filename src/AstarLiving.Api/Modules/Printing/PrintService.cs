@@ -21,6 +21,7 @@ public class GenerateInvoicePdfRequest
     public int? Year { get; set; }
     public int? PaymentId { get; set; }
     public List<int>? PaymentIds { get; set; }
+    [System.Text.Json.Serialization.JsonConverter(typeof(AstarLiving.Shared.Api.TextOrNumberConverter))]
     public string? InvNo { get; set; }
 
     /// <summary>รูปแบบ YYYYMMDD ปี พ.ศ. ถ้าระบุมาจะใช้แทน month กับ year</summary>

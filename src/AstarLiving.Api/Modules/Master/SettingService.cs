@@ -149,7 +149,7 @@ public class SettingService(AstarLivingDbContext db, AuditStamp audit)
         var setting = await _db.Settings.FirstOrDefaultAsync(s => s.Id == id, ct);
         if (setting is not null)
         {
-            _audit.StampDelete(setting, current.UserId);
+            _audit.StampSoftDelete(setting, current.UserId);
             await _db.SaveChangesAsync(ct);
         }
 

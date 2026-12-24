@@ -172,7 +172,7 @@ public class RevenueTransactionService(
         var entity = await _db.RevenueTransactions.FirstOrDefaultAsync(t => t.Id == id, ct)
                      ?? throw AppException.NotFound("ไม่พบข้อมูลรายการรายรับ");
 
-        _audit.StampDelete(entity, current.UserId);
+        _audit.StampSoftDelete(entity, current.UserId);
         await _db.SaveChangesAsync(ct);
 
         return ApiResponseFactory.Ok(new DeleteRevenueResult { Message = "ลบข้อมูลรายการรายรับสำเร็จ" });

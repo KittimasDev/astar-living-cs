@@ -45,6 +45,18 @@ public class AuditStamp(ThaiCalendar calendar)
     }
 
     /// <summary>
+    /// ลบรายการเดียว (deleteFuc ของระบบเดิม) — ตั้ง deleted_by และ deleted_at
+    /// โดยไม่แตะ updated_by เทียบกับฐานข้อมูลจริงของระบบเดิมแล้ว
+    /// </summary>
+    public void StampSoftDelete(BaseEntityAudit entity, int? userId)
+    {
+        var now = Now;
+        entity.UpdatedAt = now;
+        entity.DeletedAt = now;
+        entity.DeletedBy = userId;
+    }
+
+    /// <summary>
     /// deleteDefaultNonActive() — ลบแบบ soft delete
     /// ระบบเดิมตั้ง updated_by ด้วยทุกครั้ง แต่ไม่แตะ updated_at
     /// </summary>

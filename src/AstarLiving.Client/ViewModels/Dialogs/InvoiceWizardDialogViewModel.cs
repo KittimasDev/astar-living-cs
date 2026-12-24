@@ -348,9 +348,9 @@ public sealed partial class AdvanceInvoiceDialogViewModel(
                     Months = months,
                 });
 
-            PreviewLabel = preview.Label;
-            _previewTotal = preview.Total;
-            PreviewTotalText = ThaiFormat.Money(preview.Total);
+            PreviewLabel = preview.Summary.Months;
+            _previewTotal = preview.Summary.Total;
+            PreviewTotalText = ThaiFormat.Money(preview.Summary.Total);
         });
     }
 

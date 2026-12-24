@@ -128,7 +128,6 @@ public class AuthService(
 
         var password = PasswordGenerator.Generate();
         user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(password, BcryptWorkFactor);
-        user.UpdatedBy = current.UserId;
         user.UpdatedAt = _clock.UtcNow;
         await _db.SaveChangesAsync(ct);
 

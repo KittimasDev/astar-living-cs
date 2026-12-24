@@ -319,7 +319,7 @@ public class CollectionService(AstarLivingDbContext db, AuditStamp audit)
         var notice = await _db.CollectionNotices.FirstOrDefaultAsync(n => n.Id == id, ct);
         if (notice is not null)
         {
-            _audit.StampDelete(notice, current.UserId);
+            _audit.StampSoftDelete(notice, current.UserId);
             await _db.SaveChangesAsync(ct);
         }
 

@@ -173,7 +173,9 @@ public class InvoiceIssuingService(
                 Active = true,
                 Advance = false,
             };
-            _audit.StampCreate(payment, current.UserId);
+            // ระบบเดิมออกใบแจ้งหนี้รายงวดโดยไม่ลงเวลา (created_at/updated_at เป็น NULL)
+            payment.CreatedBy = current.UserId;
+            payment.UpdatedBy = current.UserId;
 
             _db.Payments.Add(payment);
             await _db.SaveChangesAsync(ct);
@@ -194,6 +196,8 @@ public class InvoiceIssuingService(
                 await _db.SaveChangesAsync(ct);
 
                 payment.CollectionNoticeId = collectionNotice.Id;
+                // ระบบเดิมผูกใบทวงถามด้วยการ update จึงมีเวลาแก้ไขเฉพาะแถวที่มีใบพ่วง
+                payment.UpdatedAt = _audit.Now;
             }
 
             await _db.SaveChangesAsync(ct);
@@ -226,18 +230,19 @@ public class InvoiceIssuingService(
 
         return ApiResponseFactory.Ok(new AdvanceInvoicePreviewResponse
         {
-            Resident = new ResidentBrief
+            Resident = new AdvancePreviewResident
             {
                 Id = resident.Id,
-                ProjectId = resident.ProjectId,
                 HouseNo = resident.HouseNo,
-                FullName = resident.FullName,
-                Address = resident.Address,
+                Name = resident.FullName,
             },
-            Label = months.Count > 0 ? ReceiptItemBuilder.BuildThaiMonthRange(months, year) : string.Empty,
-            UnitPrice = unitPrice,
-            Units = months.Count,
-            Total = unitPrice * months.Count,
+            Summary = new AdvancePreviewSummary
+            {
+                Months = months.Count > 0 ? ReceiptItemBuilder.BuildThaiMonthRange(months, year) : string.Empty,
+                Units = months.Count,
+                PricePerUnit = unitPrice,
+                Total = unitPrice * months.Count,
+            },
         });
     }
 
@@ -340,7 +345,7 @@ public class InvoiceIssuingService(
                 CollectionFee = 0m,
                 TotalDue = unitPrice,
                 PaymentDate = documentDate,
-                PaymentMethodId = request.PaymentMethodId,
+                // ระบบเดิมเก็บวิธีชำระไว้ที่ใบเสร็จเท่านั้น ไม่ใส่ในงวด
                 Status = PaymentStatus.PAID,
                 Active = true,
                 Advance = true,
@@ -413,8 +418,10 @@ public class InvoiceIssuingService(
             FeeAmount = feeAmount,
             Status = NoticeStatus.PENDING,
             Active = true,
+            // ระบบเดิมสร้างแถวทวงถามพร้อมใบแจ้งหนี้โดยไม่ลงเวลา (created_at/updated_at เป็น NULL)
+            CreatedBy = userId,
+            UpdatedBy = userId,
         };
-        _audit.StampCreate(notice, userId);
         return notice;
     }
 }
