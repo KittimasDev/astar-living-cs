@@ -84,10 +84,10 @@ public class CollectionDocument(
 
             column.Item().Element(c => ComposeAddressee(c, notice));
 
-            column.Item().Element(c => ComposeText(c, notice.IntroductionDetail));
+            column.Item().Element(c => ComposeText(c, 9f, notice.IntroductionDetail));
             column.Item().Element(c => ComposeItems(c, notice));
             column.Item().Element(c => ComposeText(
-                c, notice.AdditionalDetail, notice.ClosureText, notice.ClosingWord));
+                c, 8f, notice.AdditionalDetail, notice.ClosureText, notice.ClosingWord));
 
             column.Item().Element(c => ComposeFooter(c, notice));
         });
@@ -99,7 +99,7 @@ public class CollectionDocument(
         {
             row.Spacing(6, Unit.Point);
 
-            row.ConstantItem(55, Unit.Point).Height(40, Unit.Point).Image(logo).FitArea();
+            row.ConstantItem(55, Unit.Point).Height(40, Unit.Point).Image(logo).FitUnproportionally();
 
             row.RelativeItem().PaddingLeft(8, Unit.Point).PaddingTop(2, Unit.Point).Column(column =>
             {
@@ -120,7 +120,7 @@ public class CollectionDocument(
 
     private static void ComposeAddressee(IContainer container, CollectionDocumentModel notice)
     {
-        container.PaddingBottom(1, Unit.Point).Row(row =>
+        container.PaddingBottom(4.2f, Unit.Point).Row(row =>
         {
             row.ConstantItem(393, Unit.Point).Column(column =>
             {
@@ -140,7 +140,7 @@ public class CollectionDocument(
         ColumnDescriptor column, string label, string value, float labelWidth, float fontSize,
         bool alignRight = false)
     {
-        column.Item().Row(row =>
+        column.Item().PaddingBottom(-1.6f, Unit.Point).Row(row =>
         {
             row.ConstantItem(labelWidth + 8, Unit.Point).PaddingHorizontal(4, Unit.Point).Text(label).Bold();
 
@@ -152,9 +152,9 @@ public class CollectionDocument(
     }
 
     /// <summary>ข้อความจากเทมเพลต ตัวเล็กสีเทา ย่อหน้าเข้ามา 20 หน่วย</summary>
-    private static void ComposeText(IContainer container, params string?[] blocks)
+    private static void ComposeText(IContainer container, float top, params string?[] blocks)
     {
-        container.PaddingLeft(20, Unit.Point).PaddingVertical(10, Unit.Point).Column(column =>
+        container.PaddingLeft(20, Unit.Point).PaddingTop(top, Unit.Point).PaddingBottom(10, Unit.Point).Column(column =>
         {
             foreach (var line in blocks.SelectMany(PdfHtml.ToLines))
             {
@@ -166,7 +166,7 @@ public class CollectionDocument(
 
     private static void ComposeItems(IContainer container, CollectionDocumentModel notice)
     {
-        container.PaddingTop(6, Unit.Point).Table(table =>
+        container.PaddingTop(6.5f, Unit.Point).Table(table =>
         {
             // ['auto', 110, '*', 90, 90] ตามระบบเดิม
             table.ColumnsDefinition(columns =>
@@ -237,7 +237,7 @@ public class CollectionDocument(
     /// <summary>ท้ายใบ: กล่องหมายเหตุทางซ้าย (65%) และช่องลงนามทางขวา (35%)</summary>
     private void ComposeFooter(IContainer container, CollectionDocumentModel notice)
     {
-        container.PaddingTop(12, Unit.Point).Row(row =>
+        container.PaddingTop(13.2f, Unit.Point).Row(row =>
         {
             row.RelativeItem(65).AlignLeft().AlignTop().Width(360, Unit.Point)
                 .Border(0.7f).BorderColor("#CFCFCF")
@@ -258,12 +258,12 @@ public class CollectionDocument(
                 column.Item().PaddingTop(10, Unit.Point).AlignCenter().Width(140, Unit.Point)
                     .LineHorizontal(0.7f, Unit.Point);
 
-                column.Item().PaddingTop(5, Unit.Point).AlignCenter().Text(signInfo.Name).Bold();
+                column.Item().PaddingTop(3.5f, Unit.Point).AlignCenter().Text(signInfo.Name).Bold();
 
-                column.Item().PaddingTop(5, Unit.Point).AlignCenter().Text(signInfo.Position)
+                column.Item().PaddingTop(5.3f, Unit.Point).AlignCenter().Text(signInfo.Position)
                     .FontSize(10);
 
-                column.Item().PaddingTop(3, Unit.Point).PaddingLeft(19, Unit.Point).Width(146, Unit.Point).Row(date =>
+                column.Item().PaddingTop(5, Unit.Point).PaddingLeft(19, Unit.Point).Width(146, Unit.Point).Row(date =>
                 {
                     date.ConstantItem(38, Unit.Point).PaddingLeft(4, Unit.Point)
                         .Text("วันที่").FontSize(10);

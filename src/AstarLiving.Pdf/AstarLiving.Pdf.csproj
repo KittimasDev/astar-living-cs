@@ -12,5 +12,6 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Fonts\*.ttf" LogicalName="AstarLiving.Pdf.Fonts.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Assets\no-logo.png" LogicalName="AstarLiving.Pdf.Assets.no-logo.png" />
   </ItemGroup>
 </Project>

@@ -142,25 +142,6 @@ public static class InvoiceDensity
     }
 
     /// <summary>
-    /// estimateAdvanceHalfBurdenUnits() — ใบแจ้งหนี้ล่วงหน้าไม่มีบล็อกยอดค้าง
-    /// แต่มีบล็อกข้อมูลการชำระเงินแทน
-    /// </summary>
-    public static float EstimateAdvanceBurden(InvoiceDocumentModel invoice, ProjectInfo project)
-    {
-        var itemsLength = invoice.Items.Count;
-        var remarkLines = EstimateRemarkLines(project.Remark);
-
-        var pt = 50f + 5f + 42f + 70f + 8f;
-
-        pt += (itemsLength + 4) * 13f;
-        pt += 26f;
-        pt += remarkLines * 9f;
-        pt += AddressDensityBonus(invoice);
-
-        return pt;
-    }
-
-    /// <summary>
     /// resolveInvoiceDensityPreset() — เทียบภาระกับพื้นที่ครึ่งหน้าที่มี
     /// งบขั้นต่ำ 160 pt กันกรณีหน้ากระดาษเล็กผิดปกติ
     /// </summary>

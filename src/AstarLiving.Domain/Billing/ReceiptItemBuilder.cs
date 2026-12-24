@@ -25,6 +25,32 @@ public sealed record ReceiptItemsResult(IReadOnlyList<ReceiptItem> Items, decima
 public static class ReceiptItemBuilder
 {
     /// <summary>
+    /// จับคู่งวดในใบเสร็จกับใบแจ้งที่จ่ายมาด้วย
+    /// ใบแจ้งของงวดที่ไม่ได้อยู่ในใบเสร็จ (จ่ายเฉพาะค่าปรับ) นับเป็นกลุ่มของตัวเอง
+    /// </summary>
+    public static IReadOnlyList<ReceiptPaymentGroup> Group(
+        IReadOnlyList<Payment> payments, IReadOnlyList<CollectionNotice> notices)
+    {
+        var paid = payments.Select(p => p.Id).ToHashSet();
+
+        var others = notices
+            .Where(n => n.Payment is not null && !paid.Contains(n.Payment.Id))
+            .Select(n => n.Payment!)
+            .DistinctBy(p => p.Id);
+
+        return payments.Concat(others)
+            .Select(payment =>
+            {
+                var related = notices.Where(n => n.PaymentId == payment.Id).ToList();
+                return new ReceiptPaymentGroup(
+                    payment,
+                    related.Where(n => n.NoticesType == NoticeType.FINE).ToList(),
+                    related.Where(n => n.NoticesType == NoticeType.COLLECTION).ToList());
+            })
+            .ToList();
+    }
+
+    /// <summary>
     /// buildSummaryItem() — รวมค่าส่วนกลางทุกงวดที่ "ไม่ใช่ NOT_PAY" เป็นบรรทัดเดียว
     /// เรียงตาม id เพื่อหาเดือนเริ่ม-สิ้นสุดของช่วง (ไม่ใช่เรียงตามงวด)
     /// </summary>

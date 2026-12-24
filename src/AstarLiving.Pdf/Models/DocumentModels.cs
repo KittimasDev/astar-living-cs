@@ -43,6 +43,8 @@ public sealed class PaymentInfo
     public string? IssueDate { get; init; }
     public string? BankName { get; init; }
     public string? ChequeNo { get; init; }
+    /// <summary>หมายเหตุของใบ พิมพ์ต่อท้ายวันที่ชำระเป็น "*(...)"</summary>
+    public string? Note { get; init; }
 }
 
 /// <summary>ใบแจ้งหนี้หนึ่งใบที่พร้อมพิมพ์</summary>
@@ -65,9 +67,6 @@ public sealed class InvoiceDocumentModel
     public decimal Subtotal { get; init; }
     public decimal Debt { get; init; }
     public decimal Total { get; init; }
-
-    /// <summary>ใช้เฉพาะใบแจ้งหนี้ล่วงหน้า</summary>
-    public PaymentInfo? Payment { get; init; }
 
     public bool HasDebtRows => DebtItems.Any(d => !string.IsNullOrWhiteSpace(d));
 }

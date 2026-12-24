@@ -124,6 +124,8 @@ public partial class App : Application
     {
         _shell = _host!.Services.GetRequiredService<ShellWindow>();
         _shell.ViewModel.SignedOut += OnShellSignedOut;
+        // ShutdownMode เป็น OnExplicitShutdown ผู้ใช้กดปิดหน้าต่างแล้วต้องสั่งปิดเอง ไม่อย่างนั้นโปรเซสค้าง
+        _shell.Closed += OnShellClosed;
 
         MainWindow = _shell;
         _shell.Show();
@@ -132,6 +134,8 @@ public partial class App : Application
     }
 
     private void OnShellSignedOut(object? sender, EventArgs e) => ReturnToLogin();
+
+    private void OnShellClosed(object? sender, EventArgs e) => Shutdown();
 
     /// <summary>โทเคนหมดอายุระหว่างใช้งานและต่ออายุไม่ได้</summary>
     private void OnSessionExpired(object? sender, EventArgs e) =>
@@ -170,6 +174,7 @@ public partial class App : Application
         if (_shell is not null)
         {
             _shell.ViewModel.SignedOut -= OnShellSignedOut;
+            _shell.Closed -= OnShellClosed;
             _shell.Close();
             _shell = null;
         }

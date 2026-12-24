@@ -15,7 +15,7 @@ internal static class DashedDivider
     private const float DashLength = 3f;
     private const float GapLength = 3f;
 
-    public static void Draw(IContainer container, float totalWidth, float thickness = 1f)
+    public static void Draw(IContainer container, float totalWidth, float thickness = 1f, string? color = null)
     {
         var segmentCount = (int)Math.Floor(totalWidth / (DashLength + GapLength));
 
@@ -24,7 +24,7 @@ internal static class DashedDivider
             for (var i = 0; i < segmentCount; i++)
             {
                 row.ConstantItem(DashLength, Unit.Point)
-                    .LineHorizontal(thickness, Unit.Point).LineColor(Colors.Black);
+                    .LineHorizontal(thickness, Unit.Point).LineColor(color ?? Colors.Black);
 
                 row.ConstantItem(GapLength, Unit.Point);
             }

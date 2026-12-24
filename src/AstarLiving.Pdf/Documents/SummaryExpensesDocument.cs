@@ -41,14 +41,14 @@ public class SummaryExpensesDocument(
                 page.MarginLeft(20, Unit.Point);
                 page.MarginTop(28, Unit.Point);
                 page.MarginRight(20, Unit.Point);
-                page.MarginBottom(48, Unit.Point);
+                page.MarginBottom(0);
             }
             else
             {
                 page.MarginLeft(40, Unit.Point);
                 page.MarginTop(40, Unit.Point);
                 page.MarginRight(40, Unit.Point);
-                page.MarginBottom(60, Unit.Point);
+                page.MarginBottom(0);
             }
 
             page.DefaultTextStyle(text => text
@@ -67,7 +67,7 @@ public class SummaryExpensesDocument(
     {
         container.PaddingBottom(IsProjectWide ? 0 : 16, Unit.Point).Column(column =>
         {
-            column.Item().AlignCenter().PaddingBottom(4, Unit.Point)
+            column.Item().AlignCenter().PaddingBottom(2.7f, Unit.Point)
                 .Text(InvoiceDocument.Safe(project.ProjectName)).Bold().FontSize(18);
 
             column.Item().AlignCenter().PaddingBottom(4, Unit.Point)
@@ -95,19 +95,16 @@ public class SummaryExpensesDocument(
     {
         container.PaddingTop(16, Unit.Point).Table(table =>
         {
-            // [22, 46, '*', 58, 58, 58, 64] ตามระบบเดิม
-            // ยกเว้นคอลัมน์ลำดับที่ขยายจาก 22 เป็น 30
-            // เพราะ QuestPDF วัดความกว้างตัวอักษรไทยกว้างกว่า pdfmake เล็กน้อย
-            // ที่ 22 หัวคอลัมน์ "ลำดับ" จะถูกตัดเป็นสองบรรทัดซึ่งดูเหมือนข้อผิดพลาด
+            // ระบบเดิมกำหนด [22, 46, '*', 58, 58, 58, 64] โดยไม่รวมขอบเซลล์ข้างละ 2pt
             table.ColumnsDefinition(columns =>
             {
-                columns.ConstantColumn(30, Unit.Point);
-                columns.ConstantColumn(46, Unit.Point);
+                columns.ConstantColumn(26, Unit.Point);
+                columns.ConstantColumn(50, Unit.Point);
                 columns.RelativeColumn();
-                columns.ConstantColumn(58, Unit.Point);
-                columns.ConstantColumn(58, Unit.Point);
-                columns.ConstantColumn(58, Unit.Point);
-                columns.ConstantColumn(64, Unit.Point);
+                columns.ConstantColumn(62, Unit.Point);
+                columns.ConstantColumn(62, Unit.Point);
+                columns.ConstantColumn(62, Unit.Point);
+                columns.ConstantColumn(68, Unit.Point);
             });
 
             table.Header(header =>
@@ -136,7 +133,7 @@ public class SummaryExpensesDocument(
             }
 
             table.Cell().ColumnSpan(3).Background(FooterFill).BorderTop(0.5f).BorderColor(LineColor)
-                .PaddingHorizontal(2, Unit.Point).PaddingVertical(3, Unit.Point)
+                .PaddingHorizontal(2, Unit.Point).PaddingVertical(2.92f, Unit.Point)
                 .Text("ยอดรวมค้างชำระทั้งหมด").Bold();
 
             Total(table.Cell(), model.TotalCommonFee);
@@ -175,14 +172,13 @@ public class SummaryExpensesDocument(
     {
         container.Table(table =>
         {
-            // [28, 42, 48, 78, '*', '*', '*', '*'] ตามระบบเดิม
-            // คอลัมน์ลำดับขยายจาก 28 เป็น 34 ด้วยเหตุผลเดียวกับตารางของทั้งโครงการ
+            // ระบบเดิมกำหนด [28, 42, 48, 78, '*', '*', '*', '*'] โดยไม่รวมขอบเซลล์ข้างละ 4pt
             table.ColumnsDefinition(columns =>
             {
-                columns.ConstantColumn(34, Unit.Point);
-                columns.ConstantColumn(42, Unit.Point);
-                columns.ConstantColumn(48, Unit.Point);
-                columns.ConstantColumn(78, Unit.Point);
+                columns.ConstantColumn(36, Unit.Point);
+                columns.ConstantColumn(50, Unit.Point);
+                columns.ConstantColumn(56, Unit.Point);
+                columns.ConstantColumn(86, Unit.Point);
                 columns.RelativeColumn();
                 columns.RelativeColumn();
                 columns.RelativeColumn();
@@ -216,7 +212,7 @@ public class SummaryExpensesDocument(
             }
 
             table.Cell().ColumnSpan(4).BorderTop(0.5f).BorderColor(LineColor)
-                .PaddingHorizontal(4, Unit.Point).PaddingVertical(3, Unit.Point)
+                .PaddingHorizontal(4, Unit.Point).PaddingVertical(2.92f, Unit.Point)
                 .Text($"ยอดรวมค้างชำระ: บ้านเลขที่ {houseNo} พ.ศ. {year}").Bold();
 
             Sum(table.Cell(), lines.Sum(l => l.CommonFee));
@@ -237,7 +233,7 @@ public class SummaryExpensesDocument(
                 table.ColumnsDefinition(columns =>
                 {
                     columns.RelativeColumn();
-                    columns.ConstantColumn(120, Unit.Point);
+                    columns.ConstantColumn(128, Unit.Point);
                 });
 
                 table.Header(header =>
@@ -251,11 +247,11 @@ public class SummaryExpensesDocument(
                 SummaryRow(table, "ยอดรวมค่าทวงถาม", model.TotalCollectionFee);
 
                 table.Cell().Background(HeaderFill).BorderTop(0.3f).BorderColor(LineColor)
-                    .PaddingHorizontal(4, Unit.Point).PaddingVertical(3, Unit.Point)
+                    .PaddingHorizontal(4, Unit.Point).PaddingVertical(2.92f, Unit.Point)
                     .Text("ยอดรวมค้างชำระทั้งหมด").Bold();
 
                 table.Cell().Background(HeaderFill).BorderTop(0.3f).BorderColor(LineColor)
-                    .PaddingHorizontal(4, Unit.Point).PaddingVertical(3, Unit.Point)
+                    .PaddingHorizontal(4, Unit.Point).PaddingVertical(2.92f, Unit.Point)
                     .AlignRight().Text(MoneyFormat.Fixed2(model.GrandTotal)).Bold();
             });
         });
@@ -270,7 +266,8 @@ public class SummaryExpensesDocument(
     /// <summary>เลขหน้าและวันเวลาที่พิมพ์ ชิดขวาทุกหน้า</summary>
     private void ComposePageFooter(IContainer container)
     {
-        container.PaddingTop(10, Unit.Point).Column(column =>
+        // ส่วนท้ายของระบบเดิมเริ่มที่ขอบบนของระยะขอบล่าง (48pt หรือ 60pt) จึงให้ส่วนท้ายกินระยะขอบนั้นเอง
+        container.Height(IsProjectWide ? 48 : 60, Unit.Point).Column(column =>
         {
             column.Item().AlignRight().Text(text =>
             {
@@ -303,7 +300,7 @@ public class SummaryExpensesDocument(
     {
         var container = cell.Background(HeaderFill)
             .BorderTop(0.5f).BorderBottom(0.3f).BorderColor(LineColor)
-            .PaddingHorizontal(padding, Unit.Point).PaddingVertical(3, Unit.Point);
+            .PaddingHorizontal(padding, Unit.Point).PaddingVertical(2.92f, Unit.Point);
 
         Aligned(container, align).Text(text).Bold().FontSize(13);
     }
@@ -311,19 +308,19 @@ public class SummaryExpensesDocument(
     private static void Body(IContainer cell, string text, Align align, float padding = 2)
     {
         var container = cell.BorderBottom(0.3f).BorderColor(LineColor)
-            .PaddingHorizontal(padding, Unit.Point).PaddingVertical(3, Unit.Point);
+            .PaddingHorizontal(padding, Unit.Point).PaddingVertical(2.92f, Unit.Point);
 
         Aligned(container, align).Text(text);
     }
 
     private static void Total(IContainer cell, decimal value) =>
         cell.Background(FooterFill).BorderTop(0.5f).BorderColor(LineColor)
-            .PaddingHorizontal(2, Unit.Point).PaddingVertical(3, Unit.Point)
+            .PaddingHorizontal(2, Unit.Point).PaddingVertical(2.92f, Unit.Point)
             .AlignRight().Text(MoneyFormat.Fixed2(value)).Bold();
 
     private static void Sum(IContainer cell, decimal value) =>
         cell.BorderTop(0.5f).BorderColor(LineColor)
-            .PaddingHorizontal(4, Unit.Point).PaddingVertical(3, Unit.Point)
+            .PaddingHorizontal(4, Unit.Point).PaddingVertical(2.92f, Unit.Point)
             .AlignRight().Text(MoneyFormat.Fixed2(value)).Bold();
 
     /// <summary>เช่น "3 ตุลาคม 2569" — วัน เดือนเต็ม ปี พ.ศ. ตามที่ระบบเดิมพิมพ์</summary>

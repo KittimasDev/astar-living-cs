@@ -11,20 +11,24 @@ namespace AstarLiving.Pdf;
 /// ย่อให้อยู่ในกรอบ 200x200 แล้วเข้ารหัสเป็น PNG เก็บผลไว้ในหน่วยความจำโดยใช้
 /// path กับเวลาแก้ไขไฟล์เป็นกุญแจ เพื่อไม่ต้องย่อซ้ำทุกครั้งที่พิมพ์
 ///
-/// เมื่อหาไฟล์ไม่เจอจะคืนภาพโปร่งใส 1x1 แทนการโยน exception
-/// เพราะโลโก้หายไม่ควรทำให้พิมพ์ใบแจ้งหนี้ไม่ได้
+/// ภาพสำรองตรงกับระบบเดิมสองกรณี: โครงการไม่ได้ใส่โลโก้ได้รูปคนสีเทา (public/image/profile.png)
+/// ส่วนโครงการที่มีค่าแต่ไฟล์หายหรือเสียได้กล่องสีเหลือง ไม่โยน exception เพราะต้องพิมพ์เอกสารได้เสมอ
 /// </summary>
 public class LogoLoader
 {
     private const int MaxSize = 200;
 
-    /// <summary>PNG โปร่งใสขนาด 1x1 สร้างครั้งเดียวแล้วใช้ซ้ำ</summary>
-    private static readonly Lazy<byte[]> TransparentPixel = new(() =>
+    /// <summary>FALLBACK_PNG_BUFFER ของระบบเดิม ย่อขยายเป็นกรอบสี่เหลี่ยมแบบเดียวกัน</summary>
+    private static readonly Lazy<byte[]> MissingFileLogo = new(() => Resize(Convert.FromBase64String(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PtG6NwAAAABJRU5ErkJggg==")));
+
+    private static readonly Lazy<byte[]> NoLogo = new(() =>
     {
-        using var image = new Image<SixLabors.ImageSharp.PixelFormats.Rgba32>(1, 1);
+        using var stream = typeof(LogoLoader).Assembly.GetManifestResourceStream("AstarLiving.Pdf.Assets.no-logo.png")
+                           ?? throw new InvalidOperationException("ไม่พบภาพสำรองของโลโก้");
         using var buffer = new MemoryStream();
-        image.Save(buffer, new PngEncoder());
-        return buffer.ToArray();
+        stream.CopyTo(buffer);
+        return Resize(buffer.ToArray());
     });
 
     private readonly ConcurrentDictionary<string, byte[]> _cache = new();
@@ -37,28 +41,26 @@ public class LogoLoader
     /// </param>
     public byte[] Load(string? physicalPath)
     {
-        if (string.IsNullOrWhiteSpace(physicalPath) || !File.Exists(physicalPath))
-        {
-            return TransparentPixel.Value;
-        }
+        if (string.IsNullOrWhiteSpace(physicalPath)) return NoLogo.Value;
+        if (!File.Exists(physicalPath)) return MissingFileLogo.Value;
 
         try
         {
             // ใส่เวลาแก้ไขไฟล์ในกุญแจ เพื่อให้เปลี่ยนโลโก้แล้วเห็นผลทันทีโดยไม่ต้องรีสตาร์ท
             var key = $"{physicalPath}::{File.GetLastWriteTimeUtc(physicalPath).Ticks}";
 
-            return _cache.GetOrAdd(key, _ => Resize(physicalPath));
+            return _cache.GetOrAdd(key, _ => Resize(File.ReadAllBytes(physicalPath)));
         }
         catch (Exception)
         {
             // ไฟล์เสียหรืออ่านไม่ได้ ก็ยังต้องพิมพ์เอกสารออกมาได้
-            return TransparentPixel.Value;
+            return MissingFileLogo.Value;
         }
     }
 
-    private static byte[] Resize(string physicalPath)
+    private static byte[] Resize(byte[] source)
     {
-        using var image = Image.Load(physicalPath);
+        using var image = Image.Load(source);
 
         image.Mutate(x => x.Resize(new ResizeOptions
         {

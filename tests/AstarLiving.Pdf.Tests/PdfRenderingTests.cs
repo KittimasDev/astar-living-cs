@@ -117,13 +117,22 @@ public class PdfRenderingTests(ITestOutputHelper output)
     [Fact]
     public void Invoice_renders_one_page_per_invoice()
     {
-        var invoices = new[] { MakeInvoice(), MakeInvoice(itemCount: 2, withDebt: false) };
+        var invoices = new[] { MakeInvoice(itemCount: 1), MakeInvoice(itemCount: 1, withDebt: false) };
 
         var bytes = new InvoiceDocument(Project, invoices, Signer, Logo).GeneratePdf();
 
         ShouldBeValidPdf(bytes);
         CountPages(bytes).Should().Be(2, "หนึ่งใบแจ้งหนี้ต่อหนึ่งหน้า โดยในหน้ามีต้นฉบับและสำเนา");
         Save("invoice.pdf", bytes);
+    }
+
+    /// <summary>ใบที่เต็มทุกแถวสูงเกินครึ่งหน้า ระบบเดิมให้สำเนาไปอยู่หน้าถัดไป</summary>
+    [Fact]
+    public void Invoice_taller_than_half_page_moves_the_copy_to_a_new_page()
+    {
+        var bytes = new InvoiceDocument(Project, [MakeInvoice()], Signer, Logo).GeneratePdf();
+
+        CountPages(bytes).Should().Be(2);
     }
 
     /// <summary>
@@ -230,7 +239,7 @@ public class PdfRenderingTests(ITestOutputHelper output)
     [Fact]
     public void Summary_expenses_renders_and_spans_multiple_pages_when_needed()
     {
-        var groups = Enumerable.Range(1, 25).Select(i => new SummaryExpenseGroup
+        var groups = Enumerable.Range(1, 40).Select(i => new SummaryExpenseGroup
         {
             HouseNo = $"556/{i}",
             FullName = $"นาย ลูกบ้าน หลังที่ {i}",
@@ -253,8 +262,32 @@ public class PdfRenderingTests(ITestOutputHelper output)
         var bytes = new SummaryExpensesDocument(Project, model, Logo).GeneratePdf();
 
         ShouldBeValidPdf(bytes);
-        CountPages(bytes).Should().BeGreaterThan(1, "ข้อมูล 25 บ้านย่อมเกินหนึ่งหน้า");
+        CountPages(bytes).Should().BeGreaterThan(1, "ข้อมูล 40 บ้านย่อมเกินหนึ่งหน้า");
         Save("summary-expenses.pdf", bytes);
+    }
+
+    [Theory]
+    [InlineData(false, ReceiptDocument.ReceiptTitle)]
+    [InlineData(false, ReceiptDocument.RevenueTitle)]
+    [InlineData(true, ReceiptDocument.ReceiptTitle)]
+    public void ใบเสร็จที่เนื้อหายาวเกินครึ่งหน้ายังพิมพ์ได้(bool advance, string title)
+    {
+        var longText = string.Concat(Enumerable.Repeat("ซอยตัวอย่าง ถนนทดสอบ แขวงสาธิต ", 8));
+        var receipt = new ReceiptDocumentModel
+        {
+            ReceiptNo = "69100500001",
+            CustomerName = longText,
+            Address = longText,
+            Items = Enumerable.Range(1, 10)
+                .Select(i => new DocumentItem { Name = longText, Unit = 1, Price = i, Total = i })
+                .ToList(),
+            Total = 55,
+            Payment = new PaymentInfo { Name = "เช็ค", BankName = longText, ChequeNo = "123", Note = longText },
+        };
+
+        var bytes = new ReceiptDocument(Project, [receipt], Signer, Logo, title, advance).Render();
+
+        bytes.Should().NotBeEmpty();
     }
 }
 

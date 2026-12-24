@@ -71,7 +71,10 @@ public class DocumentDataBuilder(
     }
 
     public byte[] LoadLogo(ProjectInfo project) =>
-        _logoLoader.Load(_images.ResolvePhysicalPath(project.ProjectLogoPath));
+        // แยก "ไม่ได้ใส่โลโก้" ออกจาก "ใส่ไว้แต่ไฟล์หาย" เพราะระบบเดิมพิมพ์ภาพสำรองคนละรูป
+        _logoLoader.Load(string.IsNullOrWhiteSpace(project.ProjectLogoPath)
+            ? null
+            : _images.ResolvePhysicalPath(project.ProjectLogoPath) ?? project.ProjectLogoPath);
 
     /// <summary>
     /// สร้างใบแจ้งหนี้สำหรับพิมพ์
@@ -168,30 +171,23 @@ public class DocumentDataBuilder(
             .OrderBy(p => p.Id)
             .ToListAsync(ct);
 
-        var paymentIds = payments.Select(p => p.Id).ToList();
-
+        // นับเฉพาะใบแจ้งที่ถูกผูกกับใบเสร็จนี้ คือที่ลูกบ้านเลือกจ่ายจริง
+        // ใบที่ไม่ได้เลือกหรือถูกยกเลิกยังอยู่กับงวดเดิม ห้ามเอามาคิดในใบเสร็จ
         var notices = await _db.CollectionNotices.AsNoTracking()
-            .Where(n => n.ReceiptId == receipt.Id
-                        || (n.PaymentId != null && paymentIds.Contains(n.PaymentId.Value)))
+            .Include(n => n.Payment)
+            .Where(n => n.ReceiptId == receipt.Id)
+            .OrderBy(n => n.Id)
             .ToListAsync(ct);
 
-        var groups = payments.Select(payment =>
-        {
-            var related = notices.Where(n => n.PaymentId == payment.Id).ToList();
-            return new ReceiptPaymentGroup(
-                payment,
-                related.Where(n => n.NoticesType == NoticeType.FINE).ToList(),
-                related.Where(n => n.NoticesType == NoticeType.COLLECTION).ToList());
-        }).ToList();
+        var groups = ReceiptItemBuilder.Group(payments, notices);
 
         var setting = await _db.Settings.AsNoTracking()
             .Where(s => s.ProjectId == receipt.ProjectId)
             .OrderBy(s => s.Id)
             .FirstOrDefaultAsync(ct);
 
-        var discount = receipt.HaveDiscount && receipt.DiscountRate is { } rate
-            ? rate * groups.Sum(g => g.Payment.AmountDue) / 100m
-            : 0m;
+        // คอลัมน์ discount_rate ของใบเสร็จเก็บ "จำนวนเงิน" ส่วนลด ไม่ใช่เปอร์เซ็นต์ แม้ชื่อจะชวนให้เข้าใจอย่างนั้น
+        var discount = receipt.HaveDiscount ? receipt.DiscountRate ?? 0m : 0m;
 
         var built = ReceiptItemBuilder.Build(
             groups, receipt.HaveDiscount, setting?.DiscountRate, discount);
@@ -207,7 +203,8 @@ public class DocumentDataBuilder(
             CustomerName = receipt.Resident?.FullName ?? string.Empty,
             HouseNo = receipt.Resident?.HouseNo ?? string.Empty,
             Address = receipt.Resident?.Address ?? string.Empty,
-            Date = ThaiCalendar.ToThaiDate(receipt.IssueDate),
+            // หัวกระดาษของระบบเดิมใช้วันที่บันทึกรายการ ส่วนบรรทัดชำระเงินใช้วันที่ออกใบเสร็จ
+            Date = CreatedThaiDate(receipt.CreatedAt, receipt.IssueDate),
             Month = ThaiCalendar.ToThaiMonthYear(receipt.PaymentDate.ToDateTime(TimeOnly.MinValue)),
             Items = built.Items.Select(i => new DocumentItem
             {
@@ -223,6 +220,7 @@ public class DocumentDataBuilder(
                 IssueDate = ThaiCalendar.ToThaiDate(receipt.IssueDate),
                 BankName = receipt.BankName,
                 ChequeNo = receipt.ChequeNo,
+                Note = receipt.Note,
             },
         };
     }
@@ -293,6 +291,12 @@ public class DocumentDataBuilder(
         return documents;
     }
 
+    /// <summary>วันที่บันทึกรายการตามเวลาไทย ถ้าแถวไม่มีเวลาบันทึกจึงถอยไปใช้วันที่ออกใบ</summary>
+    private static string CreatedThaiDate(DateTimeOffset? createdAt, DateOnly issueDate) =>
+        createdAt is { } at
+            ? ThaiCalendar.ToThaiDate(at.ToOffset(TimeSpan.FromHours(7)).DateTime)
+            : ThaiCalendar.ToThaiDate(issueDate);
+
     /// <summary>สร้างใบเสร็จรายรับอื่นสำหรับพิมพ์</summary>
     public async Task<ReceiptDocumentModel> BuildRevenueReceiptAsync(
         RevenueTransaction transaction, CancellationToken ct)
@@ -306,7 +310,7 @@ public class DocumentDataBuilder(
             CustomerName = transaction.Resident?.FullName ?? string.Empty,
             HouseNo = transaction.Resident?.HouseNo ?? string.Empty,
             Address = transaction.Resident?.Address ?? string.Empty,
-            Date = ThaiCalendar.ToThaiDate(transaction.IssueDate),
+            Date = CreatedThaiDate(transaction.CreatedAt, transaction.IssueDate),
             Month = string.Empty,
             Items = transaction.PaymentDetail.Items.Select(i => new DocumentItem
             {
@@ -319,9 +323,10 @@ public class DocumentDataBuilder(
             Payment = new PaymentInfo
             {
                 Name = paymentMethod?.Name,
-                IssueDate = ThaiCalendar.ToThaiDate(transaction.IssueDate),
+                IssueDate = ThaiCalendar.ToThaiDate(transaction.PaymentDate),
                 BankName = transaction.BankName,
                 ChequeNo = transaction.ChequeNo,
+                Note = transaction.Note,
             },
         };
     }

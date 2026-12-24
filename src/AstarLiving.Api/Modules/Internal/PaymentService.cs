@@ -247,7 +247,8 @@ public class PaymentService(
             Fine = request.Fine,
             CollectionFee = request.CollectionFee,
             TotalDue = request.TotalDue,
-            PaymentDate = request.PaymentDate ?? _audit.ThaiDocumentDate,
+            // ระบบเดิมเว้นว่างถ้าไม่ได้ส่งมา งวดที่ยังไม่ชำระจะได้ไม่มีวันที่ชำระ
+            PaymentDate = request.PaymentDate,
             PaymentMethodId = request.PaymentMethodId,
             Status = request.Status,
             Note = request.Note,

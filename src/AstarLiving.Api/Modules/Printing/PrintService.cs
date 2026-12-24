@@ -122,10 +122,11 @@ public class PrintService(
 
         var months = payments.Select(p => (int)p.Month).ToList();
         var unitPrice = first.AmountDue;
+        var total = unitPrice * payments.Count;
 
-        var document = new InvoiceDocumentModel
+        var document = new ReceiptDocumentModel
         {
-            InvoiceNo = invNo,
+            ReceiptNo = invNo,
             CustomerName = resident?.FullName ?? string.Empty,
             HouseNo = resident?.HouseNo ?? string.Empty,
             Address = resident?.Address ?? string.Empty,
@@ -135,29 +136,29 @@ public class PrintService(
             [
                 new DocumentItem
                 {
-                    Name = ReceiptItemBuilder.BuildThaiMonthRange(months, first.Year),
+                    Name = $"ค่าส่วนกลาง ({ThaiCalendar.FormatThaiMonthYear(months.Min(), first.Year)}"
+                           + $" - {ThaiCalendar.FormatThaiMonthYear(months.Max(), first.Year)})",
                     Unit = payments.Count,
                     Price = unitPrice,
-                    Total = unitPrice * payments.Count,
+                    Total = total,
                 },
-                // ระบบเดิมเติมแถวว่างสองแถวเพื่อให้ความสูงของตารางเท่าใบแจ้งหนี้ปกติ
+                // ระบบเดิมส่งแถวว่างมาอีกสองแถว
                 new DocumentItem(),
                 new DocumentItem(),
             ],
-            DebtItems = [" ", " ", " "],
-            Subtotal = unitPrice * payments.Count,
-            Debt = 0m,
-            Total = unitPrice * payments.Count,
+            Total = total,
             Payment = new PaymentInfo
             {
                 Name = receipt?.PaymentMethod?.Name,
                 IssueDate = ThaiCalendar.ToThaiDate(receipt?.IssueDate ?? first.PaymentDate ?? _audit.ThaiDocumentDate),
                 BankName = receipt?.BankName,
                 ChequeNo = receipt?.ChequeNo,
+                Note = receipt?.Note,
             },
         };
 
-        return new InvoiceDocument(project, [document], sign, logo, isAdvance: true).GeneratePdf();
+        // ระบบเดิมพิมพ์ใบล่วงหน้าในรูปใบเสร็จรับเงิน
+        return new ReceiptDocument(project, [document], sign, logo, advance: true).Render();
     }
 
     /// <summary>ใบเสร็จรับเงินค่าส่วนกลาง</summary>
@@ -177,7 +178,7 @@ public class PrintService(
 
         var document = await _builder.BuildReceiptAsync(receipt, ct);
 
-        return new ReceiptDocument(project, [document], sign, logo).GeneratePdf();
+        return new ReceiptDocument(project, [document], sign, logo).Render();
     }
 
     /// <summary>ใบเสร็จรายรับอื่น ๆ</summary>
@@ -195,7 +196,7 @@ public class PrintService(
 
         var document = await _builder.BuildRevenueReceiptAsync(transaction, ct);
 
-        return new ReceiptDocument(project, [document], sign, logo, ReceiptDocument.RevenueTitle).GeneratePdf();
+        return new ReceiptDocument(project, [document], sign, logo, ReceiptDocument.RevenueTitle).Render();
     }
 
     /// <summary>ใบทวงถาม — รับได้ทั้งใบเดียวและหลายใบในชุดเดียว</summary>

@@ -73,6 +73,25 @@ public class ReceiptItemBuilderTests
             Status = status,
         };
 
+    /// <summary>ใบแจ้งแต่ละใบต้องถูกนับครั้งเดียว และใบของงวดที่ไม่อยู่ในใบเสร็จยังต้องแสดง</summary>
+    [Fact]
+    public void Each_notice_is_counted_exactly_once()
+    {
+        var paid = MakePayment(1, 7, 2569, 1000m);
+        var other = MakePayment(2, 8, 2569, 1000m, PaymentStatus.NOT_PAY);
+        CollectionNotice Notice(int id, Payment payment) => new()
+        {
+            Id = id, PaymentId = payment.Id, Payment = payment, NoticesType = NoticeType.FINE, FeeAmount = 100m,
+        };
+
+        var groups = ReceiptItemBuilder.Group([paid], [Notice(10, paid), Notice(11, other)]);
+        var result = ReceiptItemBuilder.Build(groups, haveDiscount: false, discountRate: null, discount: null);
+
+        result.Items.Should().HaveCount(2);
+        result.Items[1].Unit.Should().Be(2);
+        result.Total.Should().Be(1200m);
+    }
+
     private static CollectionNotice MakeNotice(NoticeType type, decimal fee) => new()
     {
         NoticesType = type,

@@ -34,31 +34,37 @@ public class InvoiceDocument : IDocument
     private static readonly float ContentHeight = PageHeight - MarginTop - MarginBottom;
     private static readonly float HalfHeight = (ContentHeight - DividerBandHeight) / 2f;
 
+    // คอลัมน์โลโก้ของเดิมกว้างเท่าครึ่งของพื้นที่ที่เหลือจากคอลัมน์ชื่อเอกสาร แล้วดึงข้อความกลับ 150pt
+    private static readonly float LogoColumnWidth = (ContentWidth - 140) / 2f - 150;
+
+    // ช่องซ้าย 70% ของพื้นที่หลังหักขอบเซลล์ 8pt แบบตาราง noBorders ของเดิม
+    private static readonly float CustomerLeftWidth = (ContentWidth - 8) * 0.7f + 10;
+
+    private const float TableInset = 8;
+
+    /// <summary>ค่า lineHeight ของ pdfmake คูณความสูงบรรทัดตามฟอนต์ ซึ่งของ Sarabun New คือ 1.29 เท่าของขนาด</summary>
+    private static float Pitch(float pdfmakeLineHeight) => 1.29f * pdfmakeLineHeight;
+
     private readonly ProjectInfo _project;
     private readonly IReadOnlyList<InvoiceDocumentModel> _invoices;
     private readonly SignInfo _signInfo;
     private readonly byte[] _logo;
     private readonly InvoiceDensityStyles _styles;
-    private readonly bool _isAdvance;
 
     public InvoiceDocument(
         ProjectInfo project,
         IReadOnlyList<InvoiceDocumentModel> invoices,
         SignInfo signInfo,
-        byte[] logo,
-        bool isAdvance = false)
+        byte[] logo)
     {
         _project = project;
         _invoices = invoices;
         _signInfo = signInfo;
         _logo = logo;
-        _isAdvance = isAdvance;
 
         // ทุกใบในชุดเดียวกันใช้ระดับความหนาแน่นเดียวกัน โดยยึดใบที่แน่นที่สุด
         var presets = invoices.Select(inv => InvoiceDensity.Resolve(
-            isAdvance
-                ? InvoiceDensity.EstimateAdvanceBurden(inv, project)
-                : InvoiceDensity.EstimateInvoiceBurden(inv, project),
+            InvoiceDensity.EstimateInvoiceBurden(inv, project),
             HalfHeight));
 
         _styles = InvoiceDensity.GetStyles(InvoiceDensity.PickTightest(presets));
@@ -81,15 +87,17 @@ public class InvoiceDocument : IDocument
                 page.DefaultTextStyle(text => text
                     .FontFamily(PdfEnvironment.FontFamily)
                     .FontSize(_styles.DefaultFontSize)
-                    .LineHeight(_styles.DefaultLineHeight)
+                    .LineHeight(Pitch(_styles.DefaultLineHeight))
                     .FontColor(TextColor));
 
                 page.Content().Column(column =>
                 {
-                    column.Item().Height(HalfHeight, Unit.Point).Element(c => ComposeHalf(c, invoice, "ต้นฉบับ"));
+                    // สูงอย่างน้อยครึ่งหน้า เนื้อหาที่ยาวกว่านั้นดันต่อลงไปแบบระบบเดิม
+                    column.Item().MinHeight(HalfHeight, Unit.Point).Element(c => ComposeHalf(c, invoice, "ต้นฉบับ"));
                     column.Item().Height(DividerBandHeight, Unit.Point).AlignMiddle()
                         .LineHorizontal(1f, Unit.Point).LineColor("#d3d3d3");
-                    column.Item().Height(HalfHeight, Unit.Point).Element(c => ComposeHalf(c, invoice, "สำเนา"));
+                    // ต้นฉบับล้นครึ่งหน้าเมื่อไร สำเนาต้องขึ้นหน้าใหม่ทั้งชุด ไม่ถูกตัดครึ่ง
+                    column.Item().EnsureSpace(HalfHeight - 0.5f).Element(c => ComposeHalf(c, invoice, "สำเนา"));
                 });
             });
         }
@@ -104,19 +112,11 @@ public class InvoiceDocument : IDocument
 
             column.Item()
                 .PaddingVertical(_styles.DividerVMargin, Unit.Point)
-                .LineHorizontal(0.6f, Unit.Point).LineColor(Colors.Black);
+                .LineHorizontal(0.6f, Unit.Point).LineColor("#DFDFDF");
 
             column.Item().Element(c => ComposeCustomer(c, invoice));
             column.Item().Element(c => ComposeItems(c, invoice));
-
-            if (_isAdvance)
-            {
-                column.Item().Element(c => ComposePaymentInfo(c, invoice));
-            }
-            else
-            {
-                column.Item().Element(c => ComposeSummary(c, invoice));
-            }
+            column.Item().Element(c => ComposeSummary(c, invoice));
 
             column.Item().Element(ComposeFooter);
         });
@@ -129,9 +129,9 @@ public class InvoiceDocument : IDocument
             .PaddingBottom(_styles.HeaderOuterMarginBottom, Unit.Point)
             .Row(row =>
             {
-                row.ConstantItem(_styles.LogoFitW, Unit.Point)
-                    .Height(_styles.LogoFitH, Unit.Point)
-                    .AlignLeft().AlignMiddle()
+                row.ConstantItem(LogoColumnWidth, Unit.Point)
+                    .AlignLeft().AlignTop()
+                    .Width(_styles.LogoFitW, Unit.Point).Height(_styles.LogoFitH, Unit.Point)
                     .Image(_logo).FitArea();
 
                 row.RelativeItem().Column(column =>
@@ -148,7 +148,7 @@ public class InvoiceDocument : IDocument
                     .PaddingLeft(14, Unit.Point)
                     .Column(column =>
                     {
-                        column.Item().AlignCenter().Text(_isAdvance ? "ใบแจ้งหนี้" : "ใบแจ้งหนี้")
+                        column.Item().AlignCenter().Text("ใบแจ้งหนี้")
                             .Bold().FontSize(_styles.HeaderTitleFs);
                         column.Item().AlignCenter().Text($"({copyLabel})")
                             .Bold().FontSize(_styles.HeaderSubtitleFs);
@@ -158,32 +158,37 @@ public class InvoiceDocument : IDocument
 
     private void ComposeCustomer(IContainer container, InvoiceDocumentModel invoice)
     {
-        container.PaddingBottom(_styles.CustomerMarginBottom, Unit.Point).Row(row =>
-        {
-            row.RelativeItem(70).Column(column =>
+        container.PaddingTop(2, Unit.Point)
+            .PaddingBottom(2 + _styles.CustomerMarginBottom, Unit.Point)
+            .Row(row =>
             {
-                CustomerLine(column, "ชื่อ / Name:", Safe(invoice.CustomerName), 70);
-                CustomerLine(column, "บ้านเลขที่:", Safe(invoice.HouseNo), 70);
-                CustomerLine(column, "ที่อยู่ / Address:", Safe(invoice.Address), 70);
-            });
+                row.ConstantItem(CustomerLeftWidth, Unit.Point).Column(column =>
+                {
+                    CustomerLine(column, "ชื่อ / Name:", Safe(invoice.CustomerName), 78);
+                    CustomerLine(column, "บ้านเลขที่:", Safe(invoice.HouseNo), 78);
+                    CustomerLine(column, "ที่อยู่ / Address:", Safe(invoice.Address), 78, rightInset: 10);
+                });
 
-            row.RelativeItem(30).Column(column =>
-            {
-                CustomerLine(column, "เลขที่ / No.:", Safe(invoice.InvoiceNo), 85, alignRight: true);
-                CustomerLine(column, "วันที่ / Date:", Safe(invoice.Date), 85, alignRight: true);
-                CustomerLine(column, "เดือน / Month:", Safe(invoice.Month), 85, alignRight: true);
+                row.RelativeItem().Column(column =>
+                {
+                    CustomerLine(column, "เลขที่ / No.:", Safe(invoice.InvoiceNo), 93, alignRight: true);
+                    CustomerLine(column, "วันที่ / Date:", Safe(invoice.Date), 93, alignRight: true);
+                    CustomerLine(column, "เดือน / Month:", Safe(invoice.Month), 93, alignRight: true);
+                });
             });
-        });
     }
 
+    /// <summary>ป้ายกับค่า ความกว้างป้ายรวมที่เว้นข้างเซลล์ของระบบเดิมแล้ว</summary>
     private void CustomerLine(
-        ColumnDescriptor column, string label, string value, float labelWidth, bool alignRight = false)
+        ColumnDescriptor column, string label, string value, float labelWidth,
+        bool alignRight = false, float rightInset = 0)
     {
-        column.Item().Row(row =>
+        column.Item().PaddingVertical(-1, Unit.Point).Row(row =>
         {
-            row.ConstantItem(labelWidth, Unit.Point).Text(label).Bold().FontSize(_styles.CustomerFs);
+            row.ConstantItem(labelWidth, Unit.Point).PaddingLeft(4, Unit.Point)
+                .Text(label).Bold().FontSize(_styles.CustomerFs);
 
-            var cell = row.RelativeItem();
+            var cell = row.RelativeItem().PaddingLeft(4, Unit.Point).PaddingRight(4 + rightInset, Unit.Point);
             if (alignRight) cell = cell.AlignRight();
 
             cell.Text(value).FontSize(_styles.CustomerFs);
@@ -199,14 +204,14 @@ public class InvoiceDocument : IDocument
     /// </summary>
     private void ComposeItems(IContainer container, InvoiceDocumentModel invoice)
     {
-        container.PaddingTop(_styles.ItemsMarginTop, Unit.Point).Table(table =>
+        container.PaddingTop(_styles.ItemsMarginTop, Unit.Point).PaddingRight(TableInset, Unit.Point).Table(table =>
         {
             table.ColumnsDefinition(columns =>
             {
                 columns.RelativeColumn();
-                columns.ConstantColumn(60, Unit.Point);
-                columns.ConstantColumn(80, Unit.Point);
-                columns.ConstantColumn(90, Unit.Point);
+                columns.ConstantColumn(62, Unit.Point);
+                columns.ConstantColumn(82, Unit.Point);
+                columns.ConstantColumn(92, Unit.Point);
             });
 
             table.Header(header =>
@@ -217,11 +222,17 @@ public class InvoiceDocument : IDocument
                 HeaderCell(header.Cell(), "จำนวนเงิน");
             });
 
+            // ระบบเดิมใช้วัตถุแถวว่างตัวเดียวซ้ำ pdfmake จึงให้ความสูงเฉพาะแถวว่างแรก
+            var blankRowDrawn = false;
             foreach (var item in invoice.Items)
             {
                 if (item.IsBlank)
                 {
-                    for (var i = 0; i < 4; i++) BodyCell(table.Cell(), " ");
+                    if (!blankRowDrawn)
+                    {
+                        for (var i = 0; i < 4; i++) BodyCell(table.Cell(), " ");
+                        blankRowDrawn = true;
+                    }
                     continue;
                 }
 
@@ -246,25 +257,29 @@ public class InvoiceDocument : IDocument
             var debtLines = invoice.DebtItems.Take(3).ToList();
             while (debtLines.Count < 3) debtLines.Add(" ");
 
-            foreach (var line in debtLines)
+            // ตอนไม่มียอดค้าง ของเดิมมีแถวตัวเล็กแถวเดียว อีกสองแถวเป็นแถวว่างตัวปกติ
+            // แถวว่างที่สามก็เป็นวัตถุซ้ำเช่นกัน จึงไม่มีความสูง
+            var rowCount = invoice.HasDebtRows ? debtLines.Count : 2;
+            for (var i = 0; i < rowCount; i++)
             {
-                var text = string.IsNullOrWhiteSpace(line) ? " " : line;
+                var text = string.IsNullOrWhiteSpace(debtLines[i]) ? " " : debtLines[i];
+                var fontSize = invoice.HasDebtRows || i == 0 ? _styles.ItemsDebtRowFs : _styles.DefaultFontSize;
                 table.Cell().ColumnSpan(4).PaddingHorizontal(1, Unit.Point)
-                    .Text(text).FontSize(_styles.ItemsDebtRowFs);
+                    .Text(text).FontSize(fontSize);
             }
         });
     }
 
     private void ComposeSummary(IContainer container, InvoiceDocumentModel invoice)
     {
-        container.Table(table =>
+        container.PaddingTop(3.5f, Unit.Point).PaddingRight(TableInset, Unit.Point).Table(table =>
         {
             table.ColumnsDefinition(columns =>
             {
                 columns.RelativeColumn();
-                columns.ConstantColumn(80, Unit.Point);
-                columns.ConstantColumn(80, Unit.Point);
-                columns.ConstantColumn(90, Unit.Point);
+                columns.ConstantColumn(82, Unit.Point);
+                columns.ConstantColumn(82, Unit.Point);
+                columns.ConstantColumn(92, Unit.Point);
             });
 
             SummaryRow(table, "รวมเงิน", invoice.Subtotal);
@@ -277,58 +292,26 @@ public class InvoiceDocument : IDocument
     {
         var fontSize = Math.Max(8f, _styles.ItemsSummaryFs);
 
-        table.Cell().Text(string.Empty);
-        table.Cell().AlignRight().Text(label).Bold().FontSize(fontSize).LineHeight(0.85f);
-        table.Cell().Text(string.Empty);
-        table.Cell().AlignRight().Text(MoneyFormat.Fixed2(value)).Bold().FontSize(fontSize).LineHeight(0.85f);
-    }
+        void Cell(string text) => table.Cell().PaddingHorizontal(1, Unit.Point).AlignRight()
+            .Text(text).Bold().FontSize(fontSize).LineHeight(Pitch(0.85f));
 
-    /// <summary>บล็อกข้อมูลการชำระเงิน ใช้เฉพาะใบแจ้งหนี้ล่วงหน้าแทนบล็อกสรุปยอด</summary>
-    private void ComposePaymentInfo(IContainer container, InvoiceDocumentModel invoice)
-    {
-        container.Column(column =>
-        {
-            column.Item().Row(row =>
-            {
-                row.RelativeItem().Text($"วิธีการชำระเงิน: {Safe(invoice.Payment?.Name)}")
-                    .FontSize(_styles.PaymentFs);
-                row.RelativeItem().AlignRight()
-                    .Text($"วันที่ชำระ: {Safe(invoice.Payment?.IssueDate)}")
-                    .FontSize(_styles.PaymentFs);
-            });
-
-            if (!string.IsNullOrWhiteSpace(invoice.Payment?.BankName)
-                || !string.IsNullOrWhiteSpace(invoice.Payment?.ChequeNo))
-            {
-                column.Item().Row(row =>
-                {
-                    row.RelativeItem().Text($"ธนาคาร: {Safe(invoice.Payment?.BankName)}")
-                        .FontSize(_styles.PaymentFs);
-                    row.RelativeItem().AlignRight()
-                        .Text($"เลขที่เช็ค: {Safe(invoice.Payment?.ChequeNo)}")
-                        .FontSize(_styles.PaymentFs);
-                });
-            }
-
-            column.Item().PaddingTop(2, Unit.Point).Row(row =>
-            {
-                row.RelativeItem();
-                row.ConstantItem(90, Unit.Point).AlignRight()
-                    .Text(MoneyFormat.Fixed2(invoice.Total))
-                    .Bold().FontSize(_styles.ItemsSummaryFs);
-            });
-        });
+        // ช่องว่างต้องไม่มีข้อความ ไม่งั้นแถวจะสูงตามระยะบรรทัดปกติ
+        table.Cell();
+        Cell(label);
+        table.Cell();
+        Cell(MoneyFormat.Fixed2(value));
     }
 
     /// <summary>ท้ายกระดาษ: กล่องหมายเหตุทางซ้าย และช่องลงนามทางขวา</summary>
     private void ComposeFooter(IContainer container)
     {
         container
-            .PaddingTop(_styles.FooterOuterMarginTop, Unit.Point)
-            .PaddingBottom(_styles.FooterOuterMarginBottom, Unit.Point)
+            .PaddingTop(_styles.FooterOuterMarginTop - 3.5f, Unit.Point)
+            // ส่วนท้ายของระบบเดิมสูงกว่าที่ตาเห็นอีก 6pt ซึ่งมีผลว่าใบที่แน่นจะดันสำเนาไปหน้าใหม่หรือไม่
+            .PaddingBottom(_styles.FooterOuterMarginBottom + 6, Unit.Point)
             .Row(row =>
             {
-                row.ConstantItem(298, Unit.Point)
+                row.ConstantItem(298, Unit.Point).PaddingTop(2, Unit.Point)
                     .Border(0.7f).BorderColor("#CFCFCF")
                     .Padding(_styles.FooterNotePadding, Unit.Point)
                     .Column(column =>
@@ -337,9 +320,10 @@ public class InvoiceDocument : IDocument
                             .Bold().FontSize(_styles.FooterNoteTitleFs).FontColor("#4B4B4B");
 
                         var lines = PdfHtml.ToFooterLines(_project.Remark);
-                        foreach (var line in lines)
+                        // pdfmake ให้บรรทัดว่างสูงเป็นศูนย์
+                        foreach (var line in lines.Where(l => l.Trim().Length > 0))
                         {
-                            column.Item().Text(line.Length == 0 ? " " : line)
+                            column.Item().Text(line)
                                 .FontSize(_styles.FooterNoteBodyFs).FontColor("#6e6e6e");
                         }
                     });
@@ -352,21 +336,25 @@ public class InvoiceDocument : IDocument
                         .LineHorizontal(1f, Unit.Point);
 
                     column.Item()
-                        .PaddingTop(_styles.FooterSignStackMarginTop, Unit.Point)
+                        .PaddingTop(_styles.FooterSignStackMarginTop - 2, Unit.Point)
                         .AlignCenter().Text(_signInfo.Name)
                         .Bold().FontSize(_styles.FooterSignNameFs);
 
-                    column.Item().AlignCenter().Text(_signInfo.Position)
+                    column.Item().PaddingTop(2, Unit.Point).AlignCenter().Text(_signInfo.Position)
                         .FontSize(_styles.FooterSignPosFs);
 
-                    column.Item().PaddingTop(3, Unit.Point).PaddingLeft(35, Unit.Point).Row(dateRow =>
+                    var dateLineY = Math.Max(10f, MathF.Round(_styles.FooterSignDateFs * 0.9f));
+
+                    column.Item().PaddingTop(4, Unit.Point).PaddingLeft(35, Unit.Point)
+                        .MinHeight(Math.Max(14f, dateLineY + 4) + 2, Unit.Point).Row(dateRow =>
                     {
-                        dateRow.ConstantItem(30, Unit.Point).AlignRight()
+                        dateRow.ConstantItem(38, Unit.Point).PaddingTop(1, Unit.Point)
+                            .PaddingRight(4, Unit.Point).AlignRight()
                             .Text("วันที่").FontSize(_styles.FooterSignDateFs);
 
-                        dateRow.ConstantItem(100, Unit.Point).AlignBottom()
-                            .PaddingBottom(2, Unit.Point)
-                            .LineHorizontal(0.8f, Unit.Point).LineColor(Colors.Black);
+                        dateRow.ConstantItem(108, Unit.Point).PaddingHorizontal(4, Unit.Point)
+                            .PaddingTop(1 + dateLineY, Unit.Point)
+                            .LineHorizontal(0.8f, Unit.Point).LineColor("#DFDFDF");
                     });
                 });
             });
@@ -383,7 +371,7 @@ public class InvoiceDocument : IDocument
     {
         var container = cell.PaddingHorizontal(1, Unit.Point);
         var aligned = left ? container : container.AlignRight();
-        aligned.Text(text).FontSize(_styles.ItemsCellFs).LineHeight(_styles.ItemsCellLineHeight);
+        aligned.Text(text).FontSize(_styles.ItemsCellFs);
     }
 
     /// <summary>safe() ของเดิม — กันค่า null ไม่ให้กลายเป็นคำว่า undefined บนกระดาษ</summary>

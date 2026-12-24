@@ -205,6 +205,7 @@ public sealed partial class ReceiptWizardDialogViewModel : DialogViewModel<bool>
     private bool _summaryHasDiscount;
 
     private decimal _summaryTotal;
+    private decimal _summaryDiscount;
 
     // ── ขั้นที่ 4: วิธีชำระเงิน ───────────────────────────────────────────────
 
@@ -342,6 +343,7 @@ public sealed partial class ReceiptWizardDialogViewModel : DialogViewModel<bool>
         SummaryHasDiscount = preview.Summary?.HaveDiscount ?? false;
         SummaryDiscountText = ThaiFormat.Money(preview.Summary?.Discount ?? 0m);
         _summaryTotal = preview.Summary?.TotalAmount ?? 0m;
+        _summaryDiscount = preview.Summary?.Discount ?? 0m;
         SummaryTotalText = ThaiFormat.Money(_summaryTotal);
 
         Step = 3;
@@ -398,6 +400,8 @@ public sealed partial class ReceiptWizardDialogViewModel : DialogViewModel<bool>
                 ChequeNo = string.IsNullOrWhiteSpace(ChequeNo) ? null : ChequeNo.Trim(),
                 Note = string.IsNullOrWhiteSpace(Note) ? null : Note.Trim(),
                 HaveDiscount = UseDiscount,
+                // หน้าเว็บส่งจำนวนเงินส่วนลดในช่องนี้ และใบพิมพ์อ่านกลับมาแสดง
+                DiscountRate = UseDiscount ? _summaryDiscount : null,
                 Payments = Invoices.Select(i => i.ToSelection()).ToList(),
             });
         });
