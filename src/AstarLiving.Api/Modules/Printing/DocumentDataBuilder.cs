@@ -244,7 +244,6 @@ public class DocumentDataBuilder(
             .FirstOrDefaultAsync(ct);
 
         var documents = new List<CollectionDocumentModel>(notices.Count);
-        var total = notices.Count;
 
         for (var index = 0; index < notices.Count; index++)
         {
@@ -265,7 +264,7 @@ public class DocumentDataBuilder(
                 Date = ThaiCalendar.ToThaiDate(today),
                 CustomerName = notice.Resident?.FullName ?? string.Empty,
                 HouseNo = notice.Resident?.HouseNo ?? string.Empty,
-                Page = $"{index + 1}/{total}",
+                Subject = template?.TopicName ?? string.Empty,
                 Total = amount,
                 Items = amount > 0m
                     ?

@@ -7,12 +7,13 @@ using QuestPDF.Infrastructure;
 namespace AstarLiving.Pdf.Documents;
 
 /// <summary>
-/// ใบทวงถาม — พอร์ตจาก collection-layout.helper.ts
+/// ใบทวงถาม — พอร์ตจาก collection-layout.helper.ts และ sections/ ของระบบเดิม
+/// ตัวเลขระยะและขนาดตัวอักษรคัดมาจากไฟล์เหล่านั้น
 ///
 /// เนื้อความมาจากเทมเพลตที่ผู้ใช้แก้ได้เองในหน้าตั้งค่า (เก็บเป็น HTML)
 /// โดยผ่านการแทนที่ token {resident_name} และ {amount} มาแล้วจากชั้นบริการ
 ///
-/// ใช้โครงครึ่งหน้าเหมือนเอกสารอื่น คั่นด้วยเส้นประสีดำ
+/// หนึ่งหน้าต่อหนึ่งใบ ครึ่งบนเป็นต้นฉบับ ครึ่งล่างเป็นสำเนา คั่นด้วยเส้นบางสีเทา
 /// </summary>
 public class CollectionDocument(
     ProjectInfo project,
@@ -26,12 +27,18 @@ public class CollectionDocument(
     private const float DividerBandHeight = 10f;
 
     private const string TextColor = "#4D4C4C";
+    private const string BodyColor = "#6e6e6e";
+    private const float FontSize = 12f;
+    private const float BodyFontSize = 9f;
 
-    private static readonly float ContentWidth = PageWidth - (Margin * 2);
+    /// <summary>ความสูงบรรทัดของ pdfmake กับฟอนต์นี้ (12pt สูง 15.6)</summary>
+    private const float LineHeight = 1.3f;
+
+    /// <summary>เส้นของระบบเดิมออกมาเป็นสีเทาอ่อน แม้โค้ดเดิมจะระบุสีดำ</summary>
+    private const string RuleColor = "#DDDDDD";
+
     private static readonly float ContentHeight = PageHeight - (Margin * 2);
     private static readonly float HalfHeight = (ContentHeight - DividerBandHeight) / 2f;
-
-    private readonly InvoiceDensityStyles _styles = InvoiceDensity.Normal;
 
     public DocumentMetadata GetMetadata() => DocumentMetadata.Default;
 
@@ -46,8 +53,8 @@ public class CollectionDocument(
 
                 page.DefaultTextStyle(text => text
                     .FontFamily(PdfEnvironment.FontFamily)
-                    .FontSize(_styles.DefaultFontSize)
-                    .LineHeight(_styles.DefaultLineHeight)
+                    .FontSize(FontSize)
+                    .LineHeight(LineHeight)
                     .FontColor(TextColor));
 
                 page.Content().Column(column =>
@@ -55,9 +62,8 @@ public class CollectionDocument(
                     column.Item().Height(HalfHeight, Unit.Point)
                         .Element(c => ComposeHalf(c, notice, "ต้นฉบับ"));
 
-                    // เส้นประกลางหน้าไว้ให้ฉีกแยกสำเนา
-                    column.Item().Height(DividerBandHeight, Unit.Point)
-                        .Element(c => DashedDivider.Draw(c, ContentWidth));
+                    column.Item().Height(DividerBandHeight, Unit.Point).AlignMiddle()
+                        .LineHorizontal(0.7f, Unit.Point).LineColor(RuleColor);
 
                     column.Item().Height(HalfHeight, Unit.Point)
                         .Element(c => ComposeHalf(c, notice, "สำเนา"));
@@ -68,94 +74,108 @@ public class CollectionDocument(
 
     private void ComposeHalf(IContainer container, CollectionDocumentModel notice, string copyLabel)
     {
-        container.Column(column =>
+        // เทมเพลตยาวเกินครึ่งหน้าให้ย่อลง ดีกว่าสร้างไฟล์ไม่ได้
+        container.PaddingTop(5, Unit.Point).ScaleToFit().Column(column =>
         {
-            column.Item().Element(c => ComposeHeader(c, copyLabel, notice));
+            column.Item().Element(c => ComposeHeader(c, copyLabel));
 
-            column.Item()
-                .PaddingVertical(_styles.DividerVMargin, Unit.Point)
-                .LineHorizontal(0.6f, Unit.Point).LineColor(Colors.Black);
+            column.Item().PaddingVertical(2, Unit.Point)
+                .LineHorizontal(0.7f, Unit.Point).LineColor(RuleColor);
 
             column.Item().Element(c => ComposeAddressee(c, notice));
-            column.Item().Element(c => ComposeBody(c, notice));
+
+            column.Item().Element(c => ComposeText(c, notice.IntroductionDetail));
             column.Item().Element(c => ComposeItems(c, notice));
-            column.Item().Element(c => ComposeClosing(c, notice));
+            column.Item().Element(c => ComposeText(
+                c, notice.AdditionalDetail, notice.ClosureText, notice.ClosingWord));
+
+            column.Item().Element(c => ComposeFooter(c, notice));
         });
     }
 
-    private void ComposeHeader(IContainer container, string copyLabel, CollectionDocumentModel notice)
+    private void ComposeHeader(IContainer container, string copyLabel)
     {
-        container.Row(row =>
+        container.PaddingBottom(6, Unit.Point).Row(row =>
         {
-            row.ConstantItem(_styles.LogoFitW, Unit.Point)
-                .Height(_styles.LogoFitH, Unit.Point)
-                .AlignLeft().AlignMiddle()
-                .Image(logo).FitArea();
+            row.Spacing(6, Unit.Point);
 
-            row.RelativeItem().Column(column =>
+            row.ConstantItem(55, Unit.Point).Height(40, Unit.Point).Image(logo).FitArea();
+
+            row.RelativeItem().PaddingLeft(8, Unit.Point).PaddingTop(2, Unit.Point).Column(column =>
             {
                 column.Item().Text($"นิติบุคคลหมู่บ้านจัดสรร {InvoiceDocument.Safe(project.ProjectName)}")
-                    .Bold().FontSize(_styles.CustomerFs);
+                    .Bold();
 
                 column.Item().Text(
                     $"{InvoiceDocument.Safe(project.ProjectAddress)} โทร. {InvoiceDocument.Safe(project.ProjectTel)}");
             });
 
-            row.ConstantItem(140, Unit.Point).PaddingLeft(14, Unit.Point).Column(column =>
+            row.ConstantItem(130, Unit.Point).PaddingTop(4, Unit.Point).Column(column =>
             {
-                column.Item().AlignCenter().Text("ใบทวงถาม")
-                    .Bold().FontSize(_styles.HeaderTitleFs);
-                column.Item().AlignCenter().Text($"({copyLabel})")
-                    .Bold().FontSize(_styles.HeaderSubtitleFs);
-                column.Item().AlignCenter().Text($"หน้า {InvoiceDocument.Safe(notice.Page)}")
-                    .FontSize(_styles.FooterSignDateFs);
+                column.Item().AlignCenter().Text("ใบทวงถาม").Bold().FontSize(16);
+                column.Item().AlignCenter().Text($"({copyLabel})").Bold();
             });
         });
     }
 
-    private void ComposeAddressee(IContainer container, CollectionDocumentModel notice)
+    private static void ComposeAddressee(IContainer container, CollectionDocumentModel notice)
     {
-        container.PaddingTop(2, Unit.Point).Column(column =>
+        container.PaddingBottom(1, Unit.Point).Row(row =>
         {
-            column.Item().Row(row =>
+            row.ConstantItem(393, Unit.Point).Column(column =>
             {
-                row.RelativeItem().Text($"เรื่อง  {InvoiceDocument.Safe(notice.Subject)}").Bold();
-                row.AutoItem().Text($"วันที่  {InvoiceDocument.Safe(notice.Date)}");
+                Field(column, "เรื่อง:", string.Join('\n', PdfHtml.ToLines(notice.Subject)), 70, 14f);
+                Field(column, "เรียน:", InvoiceDocument.Safe(notice.CustomerName), 70, FontSize);
             });
 
-            column.Item().Text($"เรียน  {InvoiceDocument.Safe(notice.CustomerName)}  บ้านเลขที่ {InvoiceDocument.Safe(notice.HouseNo)}");
+            row.RelativeItem().Column(column =>
+            {
+                Field(column, "วันที่:", InvoiceDocument.Safe(notice.Date), 85, FontSize, alignRight: true);
+                Field(column, "บ้านเลขที่:", InvoiceDocument.Safe(notice.HouseNo), 85, FontSize, alignRight: true);
+            });
         });
     }
 
-    /// <summary>ย่อหน้าเปิดและย่อหน้าเสริมจากเทมเพลต</summary>
-    private void ComposeBody(IContainer container, CollectionDocumentModel notice)
+    private static void Field(
+        ColumnDescriptor column, string label, string value, float labelWidth, float fontSize,
+        bool alignRight = false)
     {
-        container.PaddingTop(3, Unit.Point).Column(column =>
+        column.Item().Row(row =>
         {
-            foreach (var line in PdfHtml.ToLines(notice.IntroductionDetail))
-            {
-                column.Item().Text(line.Length == 0 ? " " : line);
-            }
+            row.ConstantItem(labelWidth + 8, Unit.Point).PaddingHorizontal(4, Unit.Point).Text(label).Bold();
 
-            foreach (var line in PdfHtml.ToLines(notice.AdditionalDetail))
+            var cell = row.RelativeItem().PaddingHorizontal(4, Unit.Point);
+            if (alignRight) cell = cell.AlignRight();
+
+            cell.Text(value).FontSize(fontSize);
+        });
+    }
+
+    /// <summary>ข้อความจากเทมเพลต ตัวเล็กสีเทา ย่อหน้าเข้ามา 20 หน่วย</summary>
+    private static void ComposeText(IContainer container, params string?[] blocks)
+    {
+        container.PaddingLeft(20, Unit.Point).PaddingVertical(10, Unit.Point).Column(column =>
+        {
+            foreach (var line in blocks.SelectMany(PdfHtml.ToLines))
             {
-                column.Item().Text(line.Length == 0 ? " " : line);
+                column.Item().Text(line.Length == 0 ? " " : line)
+                    .FontSize(BodyFontSize).FontColor(BodyColor);
             }
         });
     }
 
-    private void ComposeItems(IContainer container, CollectionDocumentModel notice)
+    private static void ComposeItems(IContainer container, CollectionDocumentModel notice)
     {
-        container.PaddingTop(3, Unit.Point).Table(table =>
+        container.PaddingTop(6, Unit.Point).Table(table =>
         {
             // ['auto', 110, '*', 90, 90] ตามระบบเดิม
             table.ColumnsDefinition(columns =>
             {
-                columns.ConstantColumn(58, Unit.Point);
-                columns.ConstantColumn(110, Unit.Point);
+                columns.ConstantColumn(48, Unit.Point);
+                columns.ConstantColumn(118, Unit.Point);
                 columns.RelativeColumn();
-                columns.ConstantColumn(90, Unit.Point);
-                columns.ConstantColumn(90, Unit.Point);
+                columns.ConstantColumn(98, Unit.Point);
+                columns.ConstantColumn(98, Unit.Point);
             });
 
             table.Header(header =>
@@ -174,7 +194,9 @@ public class CollectionDocument(
                 var item = notice.Items[i];
                 var first = i == 0;
 
-                BodyCell(table.Cell(), first ? item.Date : string.Empty, Align.Center);
+                // ช่องวันที่กว้างพอดีข้อความ ลดระยะซ้ายขวาเพื่อไม่ให้ตกบรรทัด
+                table.Cell().PaddingLeft(4, Unit.Point).PaddingVertical(2, Unit.Point)
+                    .Text(first ? item.Date : string.Empty);
                 BodyCell(table.Cell(), first ? item.InvoiceNo : string.Empty, Align.Center);
                 BodyCell(table.Cell(), item.Name, Align.Left);
                 BodyCell(table.Cell(), MoneyFormat.Fixed2(item.Amount), Align.Right);
@@ -182,14 +204,15 @@ public class CollectionDocument(
             }
 
             // แถวคั่นก่อนบรรทัดรวม ระบบเดิมเว้นระยะไว้ชัดเจน
-            table.Cell().ColumnSpan(5).PaddingTop(16, Unit.Point).PaddingBottom(6, Unit.Point)
-                .Text(string.Empty);
+            table.Cell().ColumnSpan(5).PaddingTop(11, Unit.Point).PaddingBottom(1, Unit.Point)
+                .Text(" ");
 
-            table.Cell().Text(string.Empty);
-            table.Cell().Text(string.Empty);
-            table.Cell().AlignRight().Text("รวมเงินทั้งสิ้น").Bold();
-            table.Cell().Text(string.Empty);
-            table.Cell().AlignRight().Text(MoneyFormat.Fixed2(notice.Total)).Bold();
+            BodyCell(table.Cell().ColumnSpan(2), string.Empty, Align.Left);
+            Aligned(table.Cell().PaddingHorizontal(4, Unit.Point), Align.Right)
+                .Text("รวมเงินทั้งสิ้น").Bold();
+            BodyCell(table.Cell(), string.Empty, Align.Left);
+            Aligned(table.Cell().PaddingHorizontal(4, Unit.Point), Align.Right)
+                .Text(MoneyFormat.Fixed2(notice.Total)).Bold();
         });
     }
 
@@ -211,36 +234,44 @@ public class CollectionDocument(
         Aligned(cell.PaddingHorizontal(4, Unit.Point).PaddingVertical(2, Unit.Point), align)
             .Text(text);
 
-    /// <summary>ข้อความปิดท้าย คำลงท้าย และผู้ลงนาม</summary>
-    private void ComposeClosing(IContainer container, CollectionDocumentModel notice)
+    /// <summary>ท้ายใบ: กล่องหมายเหตุทางซ้าย (65%) และช่องลงนามทางขวา (35%)</summary>
+    private void ComposeFooter(IContainer container, CollectionDocumentModel notice)
     {
-        container.PaddingTop(4, Unit.Point).Column(column =>
+        container.PaddingTop(12, Unit.Point).Row(row =>
         {
-            foreach (var line in PdfHtml.ToLines(notice.ClosureText))
-            {
-                column.Item().Text(line.Length == 0 ? " " : line);
-            }
-
-            column.Item().PaddingTop(4, Unit.Point).AlignRight()
-                .Text(InvoiceDocument.Safe(notice.ClosingWord));
-
-            column.Item().PaddingTop(2, Unit.Point).AlignRight()
-                .Text(signInfo.Name).Bold().FontSize(_styles.FooterSignNameFs);
-
-            column.Item().AlignRight()
-                .Text(signInfo.Position).FontSize(_styles.FooterSignPosFs);
-
-            if (!string.IsNullOrWhiteSpace(notice.TemplateRemark))
-            {
-                column.Item().PaddingTop(3, Unit.Point).Column(remark =>
+            row.RelativeItem(65).AlignLeft().AlignTop().Width(360, Unit.Point)
+                .Border(0.7f).BorderColor("#CFCFCF")
+                .Padding(4, Unit.Point)
+                .Column(column =>
                 {
+                    column.Item().Text("หมายเหตุ :").Bold().FontColor("#4B4B4B");
+
                     foreach (var line in PdfHtml.ToFooterLines(notice.TemplateRemark))
                     {
-                        remark.Item().Text(line.Length == 0 ? " " : line)
-                            .FontSize(_styles.FooterNoteBodyFs).FontColor("#6e6e6e");
+                        column.Item().Text(line.Length == 0 ? " " : line)
+                            .FontSize(8).FontColor(BodyColor);
                     }
                 });
-            }
+
+            row.RelativeItem(35).Column(column =>
+            {
+                column.Item().PaddingTop(10, Unit.Point).AlignCenter().Width(140, Unit.Point)
+                    .LineHorizontal(0.7f, Unit.Point);
+
+                column.Item().PaddingTop(5, Unit.Point).AlignCenter().Text(signInfo.Name).Bold();
+
+                column.Item().PaddingTop(5, Unit.Point).AlignCenter().Text(signInfo.Position)
+                    .FontSize(10);
+
+                column.Item().PaddingTop(3, Unit.Point).PaddingLeft(19, Unit.Point).Width(146, Unit.Point).Row(date =>
+                {
+                    date.ConstantItem(38, Unit.Point).PaddingLeft(4, Unit.Point)
+                        .Text("วันที่").FontSize(10);
+
+                    date.RelativeItem().AlignBottom().PaddingBottom(2, Unit.Point)
+                        .LineHorizontal(0.8f, Unit.Point).LineColor(RuleColor);
+                });
+            });
         });
     }
 }

@@ -104,12 +104,11 @@ public sealed class CollectionLine
 public sealed class CollectionDocumentModel
 {
     public int CollectionId { get; init; }
-    public string Subject { get; init; } = "เตือนให้ชำระค่าใช้จ่ายค้างชำระ";
+    /// <summary>ชื่อหัวข้อของแบบใบทวงถาม พิมพ์ในบรรทัด "เรื่อง:"</summary>
+    public string Subject { get; init; } = string.Empty;
     public string Date { get; init; } = string.Empty;
     public string CustomerName { get; init; } = string.Empty;
     public string HouseNo { get; init; } = string.Empty;
-    /// <summary>เลขหน้าในชุด เช่น "1/5"</summary>
-    public string Page { get; init; } = "1/1";
     public decimal Total { get; init; }
     public List<CollectionLine> Items { get; init; } = [];
 

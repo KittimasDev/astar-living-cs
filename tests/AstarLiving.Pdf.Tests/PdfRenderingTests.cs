@@ -211,7 +211,6 @@ public class PdfRenderingTests(ITestOutputHelper output)
             Date = "02/07/2569",
             CustomerName = $"นาย ทดสอบ รายที่ {i}",
             HouseNo = $"556/{i}",
-            Page = $"{i}/3",
             Total = 200m,
             Items = [new CollectionLine { Name = "ค่าทวงถาม (มิ.ย. 69)", Amount = 200m, Remain = 200m }],
             IntroductionDetail = "<div>ตามที่ท่านได้ค้างชำระค่าส่วนกลาง นิติบุคคลขอแจ้งให้ทราบ</div>",
