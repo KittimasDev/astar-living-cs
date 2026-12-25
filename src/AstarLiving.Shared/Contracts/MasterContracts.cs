@@ -77,6 +77,8 @@ public class SettingResponse
 {
     public int Id { get; init; }
     public int ProjectId { get; init; }
+    /// <summary>ชื่อโครงการ มีค่าเฉพาะเส้นทางที่อ่านรายการ</summary>
+    public string? ProjectName { get; init; }
     /// <summary>ค่าส่วนกลางต่อตารางวา</summary>
     public decimal? MaintenanceFeeRate { get; init; }
     /// <summary>ค่าเบี้ยปรับ (%)</summary>

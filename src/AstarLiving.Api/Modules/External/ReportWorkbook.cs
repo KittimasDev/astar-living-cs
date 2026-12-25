@@ -55,7 +55,14 @@ public static class ReportWorkbook
             row++;
         }
 
+        if (request.TotalRow.Count > 0)
+        {
+            WriteTotalRow(sheet, row, columns, request.TotalRow);
+            row++;
+        }
+
         if (request.Summary.Count > 0) WriteSummaryBlock(sheet, row + 1, columns.Count, request.Summary);
+
 
         using var stream = new MemoryStream();
         workbook.SaveAs(stream);
@@ -89,7 +96,9 @@ public static class ReportWorkbook
         {
             var column = columns[i];
 
-            var width = column.Header == "ลำดับ" ? 8
+            var width = column.ExcelWidth > 0 ? column.ExcelWidth
+                : column.Header == "ลำดับ" ? 8
+
                 : column.Alignment == ReportPrintAlignment.Left && column.Kind == ReportPrintValueKind.Text ? 28
                 : 18;
 
@@ -147,7 +156,8 @@ public static class ReportWorkbook
             if (column.Kind != ReportPrintValueKind.Text && TryParseNumber(text, out var number))
             {
                 cell.Value = number;
-                cell.Style.NumberFormat.Format = MoneyFormat;
+                if (column.Kind == ReportPrintValueKind.Money) cell.Style.NumberFormat.Format = MoneyFormat;
+
             }
             else
             {
@@ -162,8 +172,29 @@ public static class ReportWorkbook
         }
     }
 
+    /// <summary>แถว "สรุปยอดรวมค้างชำระ" ต่อท้ายตาราง ป้ายกำกับรวมสามคอลัมน์แรก</summary>
+    private static void WriteTotalRow(
+        IXLWorksheet sheet, int row, List<ReportPrintColumn> columns, List<string> values)
+    {
+        WriteBodyRow(sheet, row, columns, values);
+
+        for (var i = 0; i < columns.Count; i++)
+        {
+            var cell = sheet.Cell(row, i + 1);
+
+            cell.Style.Font.Bold = true;
+            cell.Style.Fill.BackgroundColor = XLColor.FromArgb(unchecked((int)0xFFF8FAFC));
+            cell.Style.Alignment.Horizontal = i >= 3
+                ? XLAlignmentHorizontalValues.Right
+                : XLAlignmentHorizontalValues.Left;
+        }
+
+        if (columns.Count >= 3) sheet.Range(row, 1, row, 3).Merge();
+    }
+
     /// <summary>
     /// บล็อกสรุปท้ายชีต ใช้กับรายงานที่เครื่องแม่ส่งยอดรวมมาให้
+
     /// ป้ายกำกับรวมเซลล์ถึงคอลัมน์รองสุดท้าย ตัวเลขอยู่คอลัมน์สุดท้าย
     /// </summary>
     private static void WriteSummaryBlock(

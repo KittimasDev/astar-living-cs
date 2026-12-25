@@ -100,7 +100,7 @@ public partial class App : Application
         ShowLogin();
     }
 
-    private void ShowLogin()
+    private void ShowLogin(string? notice = null, bool warning = false)
     {
         var window = _host!.Services.GetRequiredService<LoginWindow>();
 
@@ -118,6 +118,8 @@ public partial class App : Application
 
         MainWindow = window;
         window.Show();
+
+        if (notice is not null) window.ShowNotice(notice, warning);
     }
 
     private async Task ShowShellAsync()
@@ -133,7 +135,11 @@ public partial class App : Application
         await _shell.ViewModel.InitializeAsync();
     }
 
-    private void OnShellSignedOut(object? sender, EventArgs e) => ReturnToLogin();
+    private void OnShellSignedOut(object? sender, EventArgs e)
+    {
+        if (_shell?.ViewModel.ServerConfirmedSignOut == true) ReturnToLogin("ออกจากระบบสำเร็จ");
+        else ReturnToLogin("เซิร์ฟเวอร์ไม่ตอบสนอง แต่ระบบได้ออกจากระบบแล้ว", warning: true);
+    }
 
     private void OnShellClosed(object? sender, EventArgs e) => Shutdown();
 
@@ -145,7 +151,7 @@ public partial class App : Application
 
             MessageBox.Show(
                 _shell,
-                "เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่อีกครั้ง",
+                "Session หมดอายุ กรุณาเข้าสู่ระบบใหม่",
                 "A star Living",
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
@@ -169,7 +175,7 @@ public partial class App : Application
             MessageBox.Show(message, "A star Living", MessageBoxButton.OK, MessageBoxImage.Warning);
         });
 
-    private void ReturnToLogin()
+    private void ReturnToLogin(string? notice = null, bool warning = false)
     {
         if (_shell is not null)
         {
@@ -179,7 +185,7 @@ public partial class App : Application
             _shell = null;
         }
 
-        ShowLogin();
+        ShowLogin(notice, warning);
     }
 
     /// <summary>

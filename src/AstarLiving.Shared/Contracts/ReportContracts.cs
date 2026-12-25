@@ -115,6 +115,10 @@ public class ReportPrintColumn
     /// <summary>น้ำหนักความกว้าง 0 = แบ่งเท่ากัน</summary>
     public float RelativeWidth { get; set; }
 
+    /// <summary>ความกว้างคอลัมน์ในไฟล์ Excel 0 = ใช้กฎเริ่มต้น</summary>
+    public double ExcelWidth { get; set; }
+
+
     /// <summary>
     /// ชนิดของค่าในคอลัมน์
     ///
@@ -154,4 +158,11 @@ public class ReportPrintRequest
 
     /// <summary>บล็อกสรุปท้ายรายงาน ว่างเมื่อรายงานชนิดนั้นไม่มียอดรวม</summary>
     public List<ReportSummaryLine> Summary { get; set; } = [];
+
+    /// <summary>บรรทัดใต้ชื่อรายงานในไฟล์ Excel เช่น "ประจำปี พ.ศ. ทั้งหมด" ว่าง = ปีปัจจุบัน</summary>
+    public string? Subtitle { get; set; }
+
+    /// <summary>แถวยอดรวมต่อท้ายตารางในไฟล์ Excel (รวมสามช่องแรก) ว่างเมื่อไม่มี</summary>
+    public List<string> TotalRow { get; set; } = [];
 }
+

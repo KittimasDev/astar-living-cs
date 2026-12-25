@@ -36,6 +36,8 @@
                       IsHitTestVisible="False" />
             </Grid>
 
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <ContentPresenter Content="{Binding Toolbar, ElementName=Root}" />
             <Button x:Name="ToolbarButton"
                     Style="{StaticResource CreateButton}"
                     Height="40"
@@ -48,10 +50,15 @@
                                Foreground="White" FontWeight="Medium" />
                 </StackPanel>
             </Button>
+            </StackPanel>
         </Grid>
 
         <!-- ตัวกรองเพิ่มเติมของแต่ละหน้า -->
-        <ContentPresenter Grid.Row="1" Content="{Binding Filters, ElementName=Root}" Margin="0,0,0,14" />
+        <StackPanel Grid.Row="1">
+            <ContentPresenter Content="{Binding Filters, ElementName=Root}" Margin="0,0,0,14" />
+            <TextBlock Text="{Binding TableTitle, ElementName=Root}" FontWeight="Bold" Margin="0,0,0,8"
+                       Visibility="{Binding TableTitle, ElementName=Root, Converter={StaticResource StringToVisibility}}" />
+        </StackPanel>
 
         <ProgressBar Grid.Row="2" Style="{StaticResource AppProgressRing}" Margin="0,0,0,8"
                      Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />

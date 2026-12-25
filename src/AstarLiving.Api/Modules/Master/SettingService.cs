@@ -69,7 +69,7 @@ public class SettingService(AstarLivingDbContext db, AuditStamp audit)
     public async Task<ApiResponse<IReadOnlyList<SettingResponse>>> FindAllAsync(
         SettingFilterQuery filter, CurrentUser current, CancellationToken ct)
     {
-        var query = _db.Settings.AsNoTracking();
+        var query = _db.Settings.AsNoTracking().Include(s => s.Project).AsQueryable();
 
         // ระบบเดิมไม่กรองโครงการเลยในเส้นทางนี้ ระบบใหม่จำกัดให้ผู้ใช้ระดับโครงการ
         // เห็นได้แค่โครงการตัวเอง ส่วน Astar เห็นทั้งหมด
@@ -105,6 +105,7 @@ public class SettingService(AstarLivingDbContext db, AuditStamp audit)
     {
         var setting = await _db.Settings.AsNoTracking()
             
+            .Include(s => s.Project)
             .Where(s => s.ProjectId == projectId)
             .OrderBy(s => s.Id)
             .FirstOrDefaultAsync(ct);
@@ -175,6 +176,7 @@ public class SettingService(AstarLivingDbContext db, AuditStamp audit)
     {
         Id = s.Id,
         ProjectId = s.ProjectId,
+        ProjectName = s.Project?.Name,
         MaintenanceFeeRate = s.MaintenanceFeeRate,
         FineRate = s.FineRate,
         CollectionFee = s.CollectionFee,

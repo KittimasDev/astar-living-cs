@@ -6,6 +6,8 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="pack://application:,,,/Themes/Theme.xaml" />
                 <ResourceDictionary Source="pack://application:,,,/Themes/PageTemplates.xaml" />
+                <ResourceDictionary Source="pack://application:,,,/Themes/ParityFlowTemplates.xaml" />
+                <ResourceDictionary Source="pack://application:,,,/Themes/PreviewTemplates.xaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>

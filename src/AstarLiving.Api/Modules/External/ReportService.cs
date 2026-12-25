@@ -66,7 +66,11 @@ public class ReportService(AstarLivingDbContext db)
             .Add("month", p => p.Month)
             .Add("amount_due", p => p.AmountDue)
             .Add("total_due", p => p.TotalDue)
+            .Add("resident_id", p => p.ResidentId)
+            .Add("fine", p => p.Fine)
+            .Add("collection_fee", p => p.CollectionFee)
             .Add("house_no", p => p.Resident.HouseNo)
+
             .Add("full_name", p => p.Resident.FullName);
 
         var query = _db.Payments.AsNoTracking()
@@ -306,7 +310,9 @@ public class ReportService(AstarLivingDbContext db)
             .Add("receipt_no", t => t.ReceiptNo)
             .Add("issue_date", t => t.IssueDate)
             .Add("total_amount", t => t.TotalAmount)
+            .Add("resident_id", t => t.ResidentId)
             .Add("house_no", t => t.Resident.HouseNo);
+
 
         var query = _db.RevenueTransactions.AsNoTracking()
             .Include(t => t.Resident)

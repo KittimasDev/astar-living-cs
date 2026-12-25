@@ -8,7 +8,7 @@
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=pages:ProjectSettingsPageViewModel}">
 
-    <ctl:ListPageShell SearchPlaceholder="ค้นหาโครงการ" CreateText="เพิ่มโครงการ" EmptyMessage="ไม่มีโครงการ">
+    <ctl:ListPageShell TableTitle="รายการโครงการ" SearchPlaceholder="ค้นหาโครงการ" CreateText="เพิ่มโครงการ" EmptyMessage="ไม่มีโครงการ">
         <ctl:ListPageShell.Table>
             <DataGrid Style="{StaticResource AppDataGrid}" ItemsSource="{Binding Items}">
                 <DataGrid.Columns>

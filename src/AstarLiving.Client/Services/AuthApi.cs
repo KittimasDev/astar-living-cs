@@ -92,15 +92,18 @@ public sealed class AuthApi(
     /// ออกจากระบบ
     /// ล้างโทเคนในเครื่องเสมอ แม้เครื่องแม่จะไม่ตอบ เพราะผู้ใช้ตั้งใจออกแล้ว
     /// </summary>
-    public async Task LogoutAsync(CancellationToken ct = default)
+    /// <returns>false เมื่อเครื่องแม่ข่ายไม่ตอบ (ข้อมูลในเครื่องถูกล้างแล้วเช่นกัน)</returns>
+    public async Task<bool> LogoutAsync(CancellationToken ct = default)
     {
         try
         {
             await api.SendAsync(HttpMethod.Post, "api/v1/auth/logout", body: null, ct);
+            return true;
         }
         catch (ApiException ex)
         {
             logger.LogInformation(ex, "เรียกออกจากระบบที่เครื่องแม่ข่ายไม่สำเร็จ แต่ล้างข้อมูลในเครื่องแล้ว");
+            return false;
         }
         finally
         {

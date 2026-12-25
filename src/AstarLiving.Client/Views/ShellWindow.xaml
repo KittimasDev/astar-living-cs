@@ -95,8 +95,8 @@
                 </Grid.RowDefinitions>
 
                 <Image Grid.Row="0"
-                       Source="pack://application:,,,/Assets/Images/living-logo.png"
-                       Height="130"
+                       Source="{Binding SidebarLogo}"
+                       Height="150" StretchDirection="Both"
                        Margin="0,16,0,18"
                        RenderOptions.BitmapScalingMode="HighQuality" />
 

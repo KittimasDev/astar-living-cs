@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:ctl="clr-namespace:AstarLiving.Client.Controls"
              xmlns:pages="clr-namespace:AstarLiving.Client.ViewModels.Pages"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=pages:DashboardPageViewModel}"
@@ -17,41 +18,50 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="24">
 
-            <!-- ── ตัวกรอง ──────────────────────────────────────────────── -->
-            <StackPanel Orientation="Horizontal" Margin="0,0,0,18">
-                <StackPanel Margin="0,0,14,0">
-                    <TextBlock Text="ปี (พ.ศ.)" Style="{StaticResource FieldLabel}" />
-                    <ComboBox Style="{StaticResource PillComboBox}"
-                              Width="120"
-                              ItemsSource="{Binding AvailableYears}"
-                              SelectedItem="{Binding SelectedYear}" />
-                </StackPanel>
-
-                <StackPanel Margin="0,0,14,0">
-                    <TextBlock Text="ตั้งแต่เดือน" Style="{StaticResource FieldLabel}" />
-                    <ComboBox Style="{StaticResource PillComboBox}"
-                              Width="150"
-                              ItemsSource="{Binding Months}"
-                              ItemTemplate="{StaticResource LabelItemTemplate}"
-                              SelectedItem="{Binding SelectedStartMonth}" />
-                </StackPanel>
-
-                <StackPanel Margin="0,0,14,0">
-                    <TextBlock Text="ถึงเดือน" Style="{StaticResource FieldLabel}" />
-                    <ComboBox Style="{StaticResource PillComboBox}"
-                              Width="150"
-                              ItemsSource="{Binding Months}"
-                              ItemTemplate="{StaticResource LabelItemTemplate}"
-                              SelectedItem="{Binding SelectedEndMonth}" />
-                </StackPanel>
-
-                <Button Style="{StaticResource IconButton}"
-                        Command="{Binding LoadCommand}"
-                        ToolTip="โหลดข้อมูลใหม่"
-                        VerticalAlignment="Bottom"
-                        Margin="0,0,0,3">
-                    <Path Style="{StaticResource IconPath}" Data="{StaticResource IconRefresh}" />
+            <!-- ── ตัวกรอง: ช่วงวันที่และปี เหมือนเว็บเดิม ──────────────── -->
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+                <Button x:Name="RangeButton" Width="260" Height="40" Margin="0,0,16,0" Cursor="Hand">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BrandBlueBrush}"
+                                    BorderThickness="1" CornerRadius="6" Padding="11,0,11,0">
+                                <Grid>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding StartDateText}" />
+                                        <TextBlock Text="→" Margin="18,0,18,0" Foreground="{StaticResource TextMutedBrush}" />
+                                        <TextBlock Text="{Binding EndDateText}" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </ControlTemplate>
+                    </Button.Template>
+                    <Button.Triggers>
+                        <EventTrigger RoutedEvent="Button.Click">
+                            <BeginStoryboard>
+                                <Storyboard>
+                                    <BooleanAnimationUsingKeyFrames Storyboard.TargetName="RangePopup" Storyboard.TargetProperty="IsOpen">
+                                        <DiscreteBooleanKeyFrame KeyTime="0" Value="True" />
+                                    </BooleanAnimationUsingKeyFrames>
+                                </Storyboard>
+                            </BeginStoryboard>
+                        </EventTrigger>
+                    </Button.Triggers>
                 </Button>
+
+                <Popup x:Name="RangePopup" PlacementTarget="{Binding ElementName=RangeButton}" Placement="Bottom"
+                       StaysOpen="False" AllowsTransparency="True">
+                    <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderSubtleBrush}"
+                            BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,4,0,0">
+                        <StackPanel Width="320">
+                            <ctl:ThaiDatePicker SelectedDate="{Binding StartDate}" Margin="0,0,0,8" />
+                            <ctl:ThaiDatePicker SelectedDate="{Binding EndDate}" />
+                        </StackPanel>
+                    </Border>
+                </Popup>
+
+                <ComboBox Style="{StaticResource PillComboBox}" Width="120" Height="40"
+                          ItemsSource="{Binding AvailableYears}"
+                          SelectedItem="{Binding SelectedYear}" />
             </StackPanel>
 
             <ProgressBar Style="{StaticResource AppProgressRing}"
@@ -136,16 +146,41 @@
                                        HorizontalAlignment="Center" VerticalAlignment="Center"
                                        Visibility="{Binding MonthlyTrend.Count, Converter={StaticResource EmptyToVisibility}}" />
 
-                            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-                                <ItemsControl ItemsSource="{Binding MonthlyTrend}" VerticalAlignment="Bottom">
+                            <!-- เส้นตารางและตัวเลขแกนตั้ง วางชิดล่างเหนือป้ายเดือน -->
+                            <ItemsControl ItemsSource="{Binding AxisTicks}" Height="210" VerticalAlignment="Bottom"
+                                          Margin="0,0,0,27">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <Canvas />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemContainerStyle>
+                                    <Style TargetType="ContentPresenter">
+                                        <Setter Property="Canvas.Top" Value="{Binding Top}" />
+                                        <Setter Property="Canvas.Left" Value="0" />
+                                        <Setter Property="Width" Value="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Canvas}}" />
+                                    </Style>
+                                </ItemsControl.ItemContainerStyle>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Height="16" Margin="0,-8,0,0">
+                                            <TextBlock Text="{Binding Text}" FontSize="13" Width="46" TextAlignment="Right"
+                                                       HorizontalAlignment="Left" />
+                                            <Border Height="1" Background="#FFE5E7EB" Margin="54,0,0,0" VerticalAlignment="Center" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                                <ItemsControl ItemsSource="{Binding MonthlyTrend}" VerticalAlignment="Bottom" Margin="54,0,0,0">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
-                                            <StackPanel Orientation="Horizontal" />
+                                            <UniformGrid Rows="1" />
                                         </ItemsPanelTemplate>
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <StackPanel Margin="10,0,10,0" VerticalAlignment="Bottom">
+                                            <StackPanel Margin="0" VerticalAlignment="Bottom">
                                                 <StackPanel Orientation="Horizontal"
                                                             VerticalAlignment="Bottom"
                                                             HorizontalAlignment="Center">
@@ -174,7 +209,7 @@
                                                     </StackPanel>
                                                 </StackPanel>
 
-                                                <Border Height="1" Background="{StaticResource BorderSubtleBrush}" Margin="0,0,0,6" />
+                                                <Border Height="1" Background="{StaticResource BorderSubtleBrush}" Margin="0,0,0,8" />
                                                 <TextBlock Text="{Binding Label}"
                                                            FontSize="{StaticResource FontSizeSm}"
                                                            HorizontalAlignment="Center" />
@@ -182,7 +217,6 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                            </ScrollViewer>
                         </Grid>
                     </Grid>
                 </Border>
@@ -231,13 +265,13 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
 
-                        <Viewbox Grid.Row="2" Stretch="Uniform" Margin="0,4,0,0">
-                            <Canvas Width="200" Height="200">
+                        <Viewbox Grid.Row="2" Stretch="Uniform" StretchDirection="DownOnly" Margin="0,4,0,0">
+                            <Canvas Width="300" Height="260">
                                 <!-- ชิ้นของวงแหวน พิกัดอยู่ในตัวรูปร่างอยู่แล้วจึงไม่ต้องจัดตำแหน่ง -->
                                 <ItemsControl ItemsSource="{Binding PaymentMethods}">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
-                                            <Canvas Width="200" Height="200" />
+                                            <Canvas Width="300" Height="260" />
                                         </ItemsPanelTemplate>
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
@@ -254,7 +288,7 @@
                                 <ItemsControl ItemsSource="{Binding PaymentMethods}">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
-                                            <Canvas Width="200" Height="200" />
+                                            <Canvas Width="300" Height="260" />
                                         </ItemsPanelTemplate>
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemContainerStyle>
@@ -268,16 +302,10 @@
                                             <!-- เลื่อนขึ้นซ้ายครึ่งหนึ่งของกล่อง เพื่อให้จุดอ้างอิงอยู่กึ่งกลางข้อความ -->
                                             <StackPanel Width="70" Margin="-35,-18,0,0"
                                                         Visibility="{Binding HasValue, Converter={StaticResource BoolToVisibility}}">
-                                                <TextBlock Text="{Binding ValueText}"
-                                                           FontWeight="Bold"
-                                                           FontSize="13"
-                                                           Foreground="White"
-                                                           HorizontalAlignment="Center" />
-                                                <TextBlock Text="{Binding ShareText}"
-                                                           FontSize="11"
-                                                           Foreground="White"
-                                                           Opacity="0.9"
-                                                           HorizontalAlignment="Center" />
+                                                <TextBlock Text="{Binding ValueText}" FontWeight="Bold" FontSize="14"
+                                                           Foreground="#FF333333" HorizontalAlignment="Center" />
+                                                <TextBlock Text="{Binding ShareText}" FontSize="12"
+                                                           Foreground="#FF888888" HorizontalAlignment="Center" />
                                             </StackPanel>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
@@ -294,23 +322,22 @@
             <Border Background="{StaticResource SurfaceBrush}" CornerRadius="10" ClipToBounds="True">
                 <Grid>
                     <DataGrid Style="{StaticResource AppDataGrid}"
-                              ItemsSource="{Binding Outstandings}"
-                              MaxHeight="520">
+                              ItemsSource="{Binding Outstandings}">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="บ้านเลขที่" Binding="{Binding HouseNo}" Width="Auto" MinWidth="110" ElementStyle="{StaticResource LeftCell}" />
                             <DataGridTextColumn Header="ชื่อ-นามสกุล" Binding="{Binding FullName}" Width="*" MinWidth="200" ElementStyle="{StaticResource LeftCell}" />
-                            <DataGridTextColumn Header="จำนวนเดือน" Binding="{Binding Count}" Width="Auto" MinWidth="124"
+                            <DataGridTextColumn HeaderStyle="{StaticResource RightColumnHeader}" Header="จำนวนเดือน" Binding="{Binding Count}" Width="Auto" MinWidth="124"
                                                 ElementStyle="{StaticResource NumberCell}" />
-                            <DataGridTextColumn Header="ค่าปรับ (บาท)" Width="Auto" MinWidth="131"
-                                                Binding="{Binding Fine, Converter={StaticResource Money}}"
+                            <DataGridTextColumn HeaderStyle="{StaticResource RightColumnHeader}" Header="ค่าปรับ (บาท)" Width="Auto" MinWidth="131"
+                                                Binding="{Binding Fine, StringFormat={}{0:#,##0.###}}"
                                                 ElementStyle="{StaticResource NumberCell}" />
-                            <DataGridTextColumn Header="ค่าทวงถาม (บาท)" Width="Auto" MinWidth="153"
-                                                Binding="{Binding CollectionFee, Converter={StaticResource Money}}"
+                            <DataGridTextColumn HeaderStyle="{StaticResource RightColumnHeader}" Header="ค่าทวงถาม (บาท)" Width="Auto" MinWidth="153"
+                                                Binding="{Binding CollectionFee, StringFormat={}{0:#,##0.###}}"
                                                 ElementStyle="{StaticResource NumberCell}" />
-                            <DataGridTextColumn Header="ยอดที่ต้องชำระ (บาท)" Width="Auto" MinWidth="176"
-                                                Binding="{Binding TotalDue, Converter={StaticResource Money}}"
+                            <DataGridTextColumn HeaderStyle="{StaticResource RightColumnHeader}" Header="ยอดที่ต้องชำระ (บาท)" Width="Auto" MinWidth="176"
+                                                Binding="{Binding TotalDue, StringFormat={}{0:#,##0.###}}"
                                                 ElementStyle="{StaticResource NumberCell}" />
-                            <DataGridTemplateColumn Header="สถานะ" Width="Auto" MinWidth="180">
+                            <DataGridTemplateColumn HeaderStyle="{StaticResource CenterColumnHeader}" Header="สถานะ" Width="Auto" MinWidth="180">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <Border>
@@ -352,6 +379,8 @@
                                Visibility="{Binding Outstandings.Count, Converter={StaticResource EmptyToVisibility}}" />
                 </Grid>
             </Border>
+
+            <ctl:PaginationBar Tag="NoTotal" />
 
         </StackPanel>
     </ScrollViewer>

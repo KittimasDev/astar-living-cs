@@ -33,6 +33,10 @@ public static class ThaiFormat
     public static string Money(decimal? value) =>
         value is null ? "-" : value.Value.ToString("#,##0", Culture);
 
+    /// <summary>ตัวเลขแบบ toLocaleString("th-TH") ของเว็บเดิม ทศนิยมไม่เกินสามตำแหน่ง</summary>
+    public static string Number(decimal? value) =>
+        value is null ? "-" : value.Value.ToString("#,##0.###", Culture);
+
     /// <summary>เงินแบบมีทศนิยมสองตำแหน่ง ใช้ในตารางที่ต้องกระทบยอด</summary>
     public static string Money2(decimal? value) =>
         value is null ? "-" : value.Value.ToString("#,##0.00", Culture);

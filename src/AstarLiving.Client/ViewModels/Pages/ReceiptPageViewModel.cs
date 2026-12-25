@@ -17,8 +17,8 @@ public sealed class ReceiptRow
         ReceiptNo = receipt.ReceiptNo ?? "-";
         HouseNo = receipt.Resident?.HouseNo ?? "-";
         FullName = receipt.Resident?.FullName ?? "-";
-        IssueDateText = ThaiFormat.DocumentDate(receipt.IssueDate);
-        TotalText = ThaiFormat.Money(receipt.TotalAmount);
+        IssueDateText = WebDate(receipt.CreatedAt);
+        TotalText = ThaiFormat.Money2(receipt.TotalAmount);
         Note = receipt.Note ?? "-";
         Active = receipt.Active;
         RejectedReason = receipt.RejectedReason;
@@ -36,8 +36,8 @@ public sealed class ReceiptRow
         ReceiptNo = revenue.ReceiptNo;
         HouseNo = revenue.Resident?.HouseNo ?? "-";
         FullName = revenue.Resident?.FullName ?? "-";
-        IssueDateText = ThaiFormat.DocumentDate(revenue.IssueDate);
-        TotalText = ThaiFormat.Money(revenue.TotalAmount);
+        IssueDateText = WebDate(revenue.CreatedAt);
+        TotalText = ThaiFormat.Money2(revenue.TotalAmount);
         Note = revenue.Note ?? "-";
         Active = revenue.Active;
         RejectedReason = revenue.RejectedReason;
@@ -46,6 +46,9 @@ public sealed class ReceiptRow
         var count = revenue.PaymentDetail?.Items.Count ?? 0;
         PeriodText = count == 0 ? "-" : $"{count} รายการ";
     }
+
+    private static string WebDate(DateTimeOffset? value) =>
+        value?.ToLocalTime().ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? "-";
 
     public int Id { get; }
     public string ReceiptNo { get; }
@@ -66,7 +69,7 @@ public sealed class ReceiptRow
     public string? RejectedReason { get; }
     public bool IsRevenue { get; }
 
-    public string StatusText => Active ? "ใช้งาน" : "ยกเลิกแล้ว";
+    public string StatusText => Active ? "ใช้งาน" : "ยกเลิก";
 
     public bool CanCancel => Active;
 }
@@ -89,7 +92,21 @@ public sealed partial class ReceiptPageViewModel(
     [ObservableProperty]
     private bool _isRevenueMode;
 
-    public string CreateText => IsRevenueMode ? "เพิ่มรายรับอื่น ๆ" : "ออกใบเสร็จ";
+    public string CreateText => IsRevenueMode ? "ออกใบเสร็จรายรับอื่นๆ" : "ออกใบเสร็จค่าส่วนกลาง";
+
+    protected override bool UsesHouseFilter => true;
+
+    private QueryBuilder Filtered(string path) =>
+        new QueryBuilder(path)
+            .Add("page", Page)
+            .Add("limit", PageSize)
+            .Add("resident_id", Filters.Applied.ResidentId)
+            .Add("receipt_no", Filters.Applied.ReceiptNo)
+            .Add("issue_start_date", Filters.Applied.IssueStart)
+            .Add("issue_end_date", Filters.Applied.IssueEnd)
+            .Add("active", Filters.Applied.Active)
+            .Add("order_field", OrderField)
+            .Add("order_type", OrderType);
 
     partial void OnIsRevenueModeChanged(bool value)
     {
@@ -104,12 +121,7 @@ public sealed partial class ReceiptPageViewModel(
 
         if (IsRevenueMode)
         {
-            var revenuePath = new QueryBuilder($"api/transactions/projects/{ProjectId}/revenues")
-                .Add("page", Page)
-                .Add("limit", PageSize)
-                .Add("house_no", Query)
-                .Add("order_field", OrderField)
-                .Add("order_type", OrderType);
+            var revenuePath = Filtered($"api/transactions/projects/{ProjectId}/revenues");
 
             var revenues = await Api.GetPagedAsync<RevenueTransactionResponse>(revenuePath, ct);
 
@@ -118,12 +130,7 @@ public sealed partial class ReceiptPageViewModel(
                 revenues.Page);
         }
 
-        var path = new QueryBuilder($"api/v1/projects/{ProjectId}/receipts")
-            .Add("page", Page)
-            .Add("limit", PageSize)
-            .Add("house_no", Query)
-            .Add("order_field", OrderField)
-            .Add("order_type", OrderType);
+        var path = Filtered($"api/v1/projects/{ProjectId}/receipts");
 
         var result = await Api.GetPagedAsync<ReceiptResponse>(path, ct);
 
@@ -146,8 +153,18 @@ public sealed partial class ReceiptPageViewModel(
 
             if (!await Dialogs.ShowAsync(revenueDialog)) return;
 
-            await Dialogs.SuccessAsync("บันทึกรายรับอื่น ๆ สำเร็จ");
             await LoadAsync();
+
+            var printRevenue = await Dialogs.ConfirmAsync(
+                "ออกใบเสร็จสำเร็จ",
+                "ต้องการเปิดไฟล์ PDF เพื่อพิมพ์หรือบันทึกหรือไม่",
+                confirmText: "พิมพ์ไฟล์ PDF",
+                cancelText: "ย้อนกลับ");
+
+            if (printRevenue && revenueDialog.Result is { } revenue)
+            {
+                await documents.OpenAsync($"api/transactions/revenues/{revenue.Id}/print", $"ใบเสร็จรายรับอื่นๆ-{revenue.Id}");
+            }
             return;
         }
 
@@ -156,9 +173,65 @@ public sealed partial class ReceiptPageViewModel(
 
         if (!await Dialogs.ShowAsync(wizard)) return;
 
-        await Dialogs.SuccessAsync("ออกใบเสร็จรับเงินสำเร็จ");
         await LoadAsync();
+
+        var print = await Dialogs.ConfirmAsync(
+            "ออกใบเสร็จสำเร็จ",
+            "ต้องการเปิดไฟล์ PDF เพื่อพิมพ์หรือบันทึกหรือไม่",
+            confirmText: "พิมพ์ไฟล์ PDF",
+            cancelText: "ย้อนกลับ");
+
+        if (print && wizard.Result is { } receipt)
+        {
+            await documents.OpenAsync($"api/v1/receipts/{receipt.Id}/print", $"ใบเสร็จ-{receipt.ReceiptNo}");
+        }
     }
+
+    /// <summary>ปุ่ม "ชำระค่าส่วนกลางล่วงหน้า"</summary>
+    [RelayCommand]
+    private async Task CreateAdvanceAsync()
+    {
+        if (ProjectId is null) return;
+
+        var dialog = new AdvanceInvoiceDialogViewModel(Api, Dialogs, ProjectId.Value);
+        await dialog.InitializeAsync();
+
+        if (!await Dialogs.ShowAsync(dialog)) return;
+
+        await LoadAsync();
+
+        var print = await Dialogs.ConfirmAsync(
+            "ออกใบเสร็จสำเร็จ",
+            "ต้องการเปิดไฟล์ PDF เพื่อพิมพ์หรือบันทึกหรือไม่",
+            confirmText: "พิมพ์ไฟล์ PDF",
+            cancelText: "ย้อนกลับ");
+
+        if (print && dialog.InvNo is { } invNo)
+        {
+            await documents.OpenAsync(
+                $"api/v1/projects/{ProjectId}/payments/advance-invoices/pdf",
+                new { inv_no = invNo },
+                $"ใบเสร็จล่วงหน้า-{invNo}");
+        }
+    }
+
+    [RelayCommand]
+    private Task ViewAsync(ReceiptRow? row) =>
+        row is null
+            ? Task.CompletedTask
+            : documents.PreviewAsync(row.IsRevenue
+                ? $"api/transactions/revenues/{row.Id}/print"
+                : $"api/v1/receipts/{row.Id}/print");
+
+    [RelayCommand]
+    private Task DownloadAsync(ReceiptRow? row) =>
+        row is null
+            ? Task.CompletedTask
+            : documents.SaveAsync(
+                () => Api.GetFileAsync(row.IsRevenue
+                    ? $"api/transactions/revenues/{row.Id}/print"
+                    : $"api/v1/receipts/{row.Id}/print"),
+                $"{(row.IsRevenue ? "ใบเสร็จรายรับอื่นๆ" : "ใบเสร็จรับเงิน")} {row.FullName}");
 
     [RelayCommand]
     private Task PrintAsync(ReceiptRow? row) =>
@@ -186,17 +259,18 @@ public sealed partial class ReceiptPageViewModel(
             return;
         }
 
+        var reason = await Dialogs.PromptAsync("กรุณาระบุเหตุผล", "ในการยกเลิกใบเสร็จ", "ระบุเหตุผลในการยกเลิก",
+            cancelText: "ย้อนกลับ", confirmText: "ถัดไป");
+        if (reason is null) return;
+
         var confirmed = await Dialogs.ConfirmAsync(
-            $"ยืนยันการยกเลิกใบเสร็จ {row.ReceiptNo}",
-            "งวดที่อยู่ในใบเสร็จนี้จะกลับไปเป็นยังไม่ชำระทั้งหมด",
-            confirmText: "ยกเลิกใบเสร็จ",
-            cancelText: "ไม่ใช่ตอนนี้",
+            "ยืนยันยกเลิกใบเสร็จ",
+            "คุณต้องการยกเลิกใบเสร็จรายการนี้ใช่หรือไม่",
+            confirmText: "ยืนยัน",
+            cancelText: "ย้อนกลับ",
             isDestructive: true);
 
         if (!confirmed) return;
-
-        var reason = await Dialogs.PromptAsync("เหตุผลในการยกเลิก", "ระบุเหตุผล", "เช่น ออกใบเสร็จผิดบ้าน");
-        if (reason is null) return;
 
         var done = await RunAsync(async () =>
         {
@@ -216,7 +290,7 @@ public sealed partial class ReceiptPageViewModel(
 
         if (!done) return;
 
-        await Dialogs.SuccessAsync("ยกเลิกใบเสร็จสำเร็จ");
+        await Dialogs.SuccessAsync("ยกเลิกใบเสร็จเรียบร้อยแล้ว");
         await LoadAsync();
     }
 

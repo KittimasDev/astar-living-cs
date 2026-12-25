@@ -45,6 +45,27 @@ public partial class ListPageShell : UserControl
     public static readonly DependencyProperty FiltersProperty =
         DependencyProperty.Register(nameof(Filters), typeof(object), typeof(ListPageShell));
 
+    /// <summary>ปุ่มเพิ่มเติมที่วางทางซ้ายของปุ่มมุมขวาบน</summary>
+    public static readonly DependencyProperty ToolbarProperty =
+        DependencyProperty.Register(nameof(Toolbar), typeof(object), typeof(ListPageShell));
+
+    public object? Toolbar
+    {
+        get => GetValue(ToolbarProperty);
+        set => SetValue(ToolbarProperty, value);
+    }
+
+    /// <summary>หัวข้อเหนือตาราง ว่างไว้คือไม่แสดง</summary>
+    public static readonly DependencyProperty TableTitleProperty =
+        DependencyProperty.Register(nameof(TableTitle), typeof(string), typeof(ListPageShell),
+            new PropertyMetadata(string.Empty));
+
+    public string TableTitle
+    {
+        get => (string)GetValue(TableTitleProperty);
+        set => SetValue(TableTitleProperty, value);
+    }
+
     public ListPageShell()
     {
         InitializeComponent();

@@ -12,6 +12,9 @@ namespace AstarLiving.Client.ViewModels.Pages;
 /// <summary>การ์ดตัวเลขหนึ่งใบบนหัวแดชบอร์ด</summary>
 public sealed record SummaryCard(string Label, string Value);
 
+/// <summary>ขีดบนแกนตั้งของกราฟแท่ง</summary>
+public sealed record AxisTick(string Text, double Top);
+
 /// <summary>หนึ่งเดือนบนกราฟแท่ง — ระบบเดิมยุบสามคีย์ (billed/paid/unpaid) ของเดือนเดียวกันเป็นแถวเดียว</summary>
 public sealed class MonthlyTrendPoint
 {
@@ -30,9 +33,9 @@ public sealed class MonthlyTrendPoint
 
     public double UnpaidHeight { get; private set; }
 
-    public string PaidText => ThaiFormat.Money(Math.Round(Paid));
+    public string PaidText => Math.Round(Paid).ToString("0", ThaiFormat.Culture);
 
-    public string UnpaidText => ThaiFormat.Money(Math.Round(Unpaid));
+    public string UnpaidText => Math.Round(Unpaid).ToString("0", ThaiFormat.Culture);
 
     /// <summary>
     /// แปลงยอดเป็นความสูงเทียบกับยอดสูงสุดของทั้งกราฟ
@@ -114,37 +117,46 @@ public sealed partial class DashboardPageViewModel(ApiClient api, AuthSession se
     public IReadOnlyList<int> AvailableYears { get; } =
         Enumerable.Range(ThaiFormat.CurrentBuddhistYear - 5, 7).Reverse().ToList();
 
-    public IReadOnlyList<MonthOption> Months { get; } =
-        Enumerable.Range(1, 12).Select(m => new MonthOption(m, ThaiFormat.FullMonths[m - 1])).ToList();
+    /// <summary>วันเริ่มของช่วง ฝั่ง API อ่านเฉพาะเดือน</summary>
+    [ObservableProperty]
+    private DateTime? _startDate = new DateTime(ThaiFormat.NowBangkok.Year, 1, 1);
 
     [ObservableProperty]
-    private MonthOption? _selectedStartMonth;
+    private DateTime? _endDate = new DateTime(ThaiFormat.NowBangkok.Year, 12, 31);
 
     [ObservableProperty]
-    private MonthOption? _selectedEndMonth;
+    private bool _isRangeOpen;
 
-    private int StartMonth => SelectedStartMonth?.Value ?? 1;
+    public string StartDateText => RangeText(StartDate);
 
-    private int EndMonth => SelectedEndMonth?.Value ?? 12;
+    public string EndDateText => RangeText(EndDate);
+
+    // ปีที่แสดงในช่องช่วงวันที่ตามช่องเลือกปีเสมอ เหมือนเว็บเดิม
+    private string RangeText(DateTime? date) =>
+        date is null ? string.Empty : $"{date.Value.Day:00} {ThaiFormat.ShortMonths[date.Value.Month - 1]} {SelectedYear}";
+
+    private int StartMonth => StartDate?.Month ?? 1;
+
+    private int EndMonth => EndDate?.Month ?? 12;
 
     /// <summary>ค่าสูงสุดบนแกนตั้ง ใช้คำนวณความสูงของแท่งเองเพราะวาดกราฟด้วย XAML ล้วน</summary>
     [ObservableProperty]
     private decimal _trendMaximum = 1;
 
-    public override Task OnNavigatedToAsync()
+    public override Task OnNavigatedToAsync() => LoadAsync();
+
+    partial void OnSelectedYearChanged(int value) => RangeChanged();
+
+    partial void OnStartDateChanged(DateTime? value) => RangeChanged();
+
+    partial void OnEndDateChanged(DateTime? value) => RangeChanged();
+
+    private void RangeChanged()
     {
-        // ตั้งค่าเริ่มต้นเป็นทั้งปี ตรงกับช่วงที่เว็บเดิมเปิดมา
-        SelectedStartMonth ??= Months[0];
-        SelectedEndMonth ??= Months[11];
-
-        return LoadAsync();
+        OnPropertyChanged(nameof(StartDateText));
+        OnPropertyChanged(nameof(EndDateText));
+        _ = LoadAsync();
     }
-
-    partial void OnSelectedYearChanged(int value) => _ = LoadAsync();
-
-    partial void OnSelectedStartMonthChanged(MonthOption? value) => _ = LoadAsync();
-
-    partial void OnSelectedEndMonthChanged(MonthOption? value) => _ = LoadAsync();
 
     [RelayCommand]
     private async Task LoadAsync()
@@ -172,16 +184,65 @@ public sealed partial class DashboardPageViewModel(ApiClient api, AuthSession se
     {
         SummaryCards.Clear();
         SummaryCards.Add(new SummaryCard("จำนวนลูกบ้าน", ThaiFormat.Integer(data.Summary.TotalResident)));
-        SummaryCards.Add(new SummaryCard("ยอดรวมค่าส่วนกลาง (บาท)", ThaiFormat.Money(data.Summary.TotalBilled)));
-        SummaryCards.Add(new SummaryCard("ยอดที่ชำระแล้ว (บาท)", ThaiFormat.Money(data.Summary.TotalPaid)));
-        SummaryCards.Add(new SummaryCard("ยอดค้างชำระ (บาท)", ThaiFormat.Money(data.Summary.TotalUnpaid)));
+        SummaryCards.Add(new SummaryCard("ยอดรวมค่าส่วนกลาง (บาท)", ThaiFormat.Number(data.Summary.TotalBilled)));
+        SummaryCards.Add(new SummaryCard("ยอดที่ชำระแล้ว (บาท)", ThaiFormat.Number(data.Summary.TotalPaid)));
+        SummaryCards.Add(new SummaryCard("ยอดค้างชำระ (บาท)", ThaiFormat.Number(data.Summary.TotalUnpaid)));
         SummaryCards.Add(new SummaryCard("อัตราการชำระ (%)", ThaiFormat.Percent(data.Summary.PaymentRate)));
 
         ApplyTrend(data.MonthlyTrend);
         ApplyPaymentMethods(data.PaymentMethod);
 
+        _allOutstandings = data.Outstandings.ToList();
+        ShowPage(1);
+    }
+
+    // ── แบ่งหน้าตารางค้างชำระ หน้าละสิบแถวเหมือนเว็บเดิม ──────────────
+
+    private List<DashboardOutstandingResponse> _allOutstandings = [];
+
+    public ObservableCollection<int> PageNumbers { get; } = [];
+
+    [ObservableProperty]
+    private int _page = 1;
+
+    [ObservableProperty]
+    private int _totalPages;
+
+    public int TotalItems => _allOutstandings.Count;
+
+    public bool HasPreviousPage => Page > 1;
+
+    public bool HasNextPage => Page < TotalPages;
+
+    [RelayCommand]
+    private void GoToPage(int page)
+    {
+        if (page >= 1 && page <= TotalPages) ShowPage(page);
+    }
+
+    [RelayCommand]
+    private void PreviousPage() => GoToPage(Page - 1);
+
+    [RelayCommand]
+    private void NextPage() => GoToPage(Page + 1);
+
+    private void ShowPage(int page)
+    {
+        TotalPages = (_allOutstandings.Count + ListPage.PageSize - 1) / ListPage.PageSize;
+        Page = page;
+
         Outstandings.Clear();
-        foreach (var row in data.Outstandings) Outstandings.Add(row);
+        foreach (var row in _allOutstandings.Skip((page - 1) * ListPage.PageSize).Take(ListPage.PageSize))
+        {
+            Outstandings.Add(row);
+        }
+
+        PageNumbers.Clear();
+        for (var i = 1; i <= TotalPages; i++) PageNumbers.Add(i);
+
+        OnPropertyChanged(nameof(HasPreviousPage));
+        OnPropertyChanged(nameof(HasNextPage));
+        OnPropertyChanged(nameof(TotalItems));
     }
 
     /// <summary>ยุบสามคีย์ของเดือนเดียวกันเป็นแถวเดียว — ตรงกับ normalizeMonthlyTrend ของเว็บเดิม</summary>
@@ -210,11 +271,37 @@ public sealed partial class DashboardPageViewModel(ApiClient api, AuthSession se
         var peak = ordered.Count == 0 ? 0m : ordered.Max(r => Math.Max(r.Paid, r.Unpaid));
         TrendMaximum = peak <= 0 ? 1 : peak;
 
+        // แกนตั้งปัดเป็นเลขกลมสี่ช่วงแบบเดียวกับ recharts ของเว็บเดิม
+        var step = NiceStep(TrendMaximum / 4);
+        TrendMaximum = step * 4;
+
+        AxisTicks.Clear();
+        for (var i = 4; i >= 0; i--)
+        {
+            AxisTicks.Add(new AxisTick(
+                (step * i).ToString("0.##", ThaiFormat.Culture),
+                MonthlyTrendPoint.PlotHeight * (4 - i) / 4));
+        }
+
         foreach (var row in ordered) row.Scale(TrendMaximum);
 
         MonthlyTrend.Clear();
         foreach (var row in ordered) MonthlyTrend.Add(row);
     }
+
+    private static decimal NiceStep(decimal rough)
+    {
+        if (rough <= 0) return 1;
+
+        var power = 1m;
+        while (rough / power >= 1) power *= 10;
+        while (rough / power < 0.1m) power /= 10;
+
+        var unit = power == 10 ? 0.1m : 0.05m;
+        return Math.Ceiling(rough / power / unit) * unit * power;
+    }
+
+    public ObservableCollection<AxisTick> AxisTicks { get; } = [];
 
     private void ApplyPaymentMethods(IReadOnlyList<DashboardPointResponse> points)
     {
@@ -222,16 +309,28 @@ public sealed partial class DashboardPageViewModel(ApiClient api, AuthSession se
 
         PaymentMethods.Clear();
 
-        var center = new Point(DonutSize / 2, DonutSize / 2);
-        var startAngle = 0d;
+        var center = new Point(150, 130);
+        var turned = 0d;
+        var slices = new Dictionary<string, (Geometry Shape, Point Label)>(StringComparer.Ordinal);
 
-        // แสดงครบทั้งสามวิธีเสมอ วิธีที่ไม่มียอดจะถูกทำให้จางลงในหน้าจอ
-        // เหมือนคำอธิบายกราฟของเว็บเดิมที่คงรายการไว้แต่หรี่ความทึบลง
+        // วาดตามลำดับของข้อมูล เริ่มสามนาฬิกาแล้วทวนเข็ม เหมือน recharts
+        foreach (var point in points)
+        {
+            var sweep = total <= 0 ? 0d : (double)(point.Value / total) * 360d;
+            var start = 90d - turned - sweep;
+
+            slices[point.Key] = (
+                DonutGeometry.Build(start, sweep, center, OuterRadius, InnerRadius),
+                DonutGeometry.LabelPoint(start, sweep, center, LabelRadius));
+
+            turned += sweep;
+        }
+
+        // คำอธิบายกราฟแสดงครบทั้งสามวิธีเสมอ วิธีที่ไม่มียอดจะจางลง
         foreach (var (key, label, color) in MethodLegend)
         {
             var value = points.FirstOrDefault(p => p.Key == key)?.Value ?? 0m;
-            var share = total <= 0 ? 0m : Math.Round(value * 100 / total, 1);
-            var sweep = total <= 0 ? 0d : (double)(value / total) * 360d;
+            var found = slices.TryGetValue(key, out var slice);
 
             PaymentMethods.Add(new PaymentMethodSlice
             {
@@ -239,19 +338,17 @@ public sealed partial class DashboardPageViewModel(ApiClient api, AuthSession se
                 Label = label,
                 Color = MethodBrushes.TryGetValue(key, out var brush) ? brush : System.Windows.Media.Brushes.Gray,
                 Value = value,
-                Share = share,
-                Slice = DonutGeometry.Build(startAngle, sweep, center, OuterRadius, InnerRadius),
-                LabelPoint = DonutGeometry.LabelPoint(startAngle, sweep, center, (OuterRadius + InnerRadius) / 2),
+                Share = total <= 0 ? 0m : Math.Round(value * 100 / total, 1, MidpointRounding.AwayFromZero),
+                Slice = found ? slice.Shape : Geometry.Empty,
+                LabelPoint = slice.Label,
             });
-
-            startAngle += sweep;
         }
     }
 
     // ขนาดของวงแหวน ตรงกับสัดส่วน innerRadius 45 / outerRadius 90 ของเว็บเดิม
-    private const double DonutSize = 200;
     private const double OuterRadius = 90;
     private const double InnerRadius = 45;
+    private const double LabelRadius = 114;
 
     /// <summary>แปลงสีของแต่ละวิธีชำระครั้งเดียวแล้วใช้ซ้ำ ไม่ต้องแปลงใหม่ทุกครั้งที่โหลด</summary>
     private static readonly Dictionary<string, Brush> MethodBrushes = MethodLegend.ToDictionary(

@@ -31,7 +31,7 @@
                     <DataGridTextColumn Header="ชื่อผู้ใช้" Binding="{Binding Username}" Width="*" MinWidth="150" ElementStyle="{StaticResource LeftCell}" />
                     <DataGridTextColumn Header="รายการ" Binding="{Binding Action}" Width="2.5*" MinWidth="200" ElementStyle="{StaticResource LeftCell}" />
                     <DataGridTextColumn Header="ตาราง" Binding="{Binding TargetTable}" Width="*" MinWidth="92" ElementStyle="{StaticResource LeftCell}" />
-                    <DataGridTextColumn Header="รหัสอ้างอิง" Binding="{Binding TargetId}" Width="Auto" MinWidth="120" ElementStyle="{StaticResource NumberCell}" />
+                    <DataGridTextColumn HeaderStyle="{StaticResource RightColumnHeader}" Header="รหัสอ้างอิง" Binding="{Binding TargetId}" Width="Auto" MinWidth="120" ElementStyle="{StaticResource NumberCell}" />
                     <DataGridTextColumn Header="วันที่" Binding="{Binding Timestamp, StringFormat={}{0:dd/MM/yyyy HH:mm}}" Width="1.5*" MinWidth="81" ElementStyle="{StaticResource LeftCell}" />
                 </DataGrid.Columns>
             </DataGrid>

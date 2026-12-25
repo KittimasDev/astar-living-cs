@@ -40,6 +40,12 @@ public abstract partial class ListPageViewModel<TItem> : PageViewModel
 
     public ObservableCollection<TItem> Items { get; } = [];
 
+    /// <summary>แถบตัวกรองของหน้า</summary>
+    public ListFilters Filters { get; } = new();
+
+    /// <summary>หน้าที่มีกล่องเลือกบ้านเลขที่ให้เขียนทับเป็น true</summary>
+    protected virtual bool UsesHouseFilter => false;
+
     /// <summary>เลขหน้าที่จะให้กดได้ คำนวณใหม่ทุกครั้งที่โหลด</summary>
     public ObservableCollection<int> PageNumbers { get; } = [];
 
@@ -75,7 +81,31 @@ public abstract partial class ListPageViewModel<TItem> : PageViewModel
     /// <summary>โครงการของผู้ใช้ที่ล็อกอินอยู่ หน้ารายการเกือบทั้งหมดต้องใช้</summary>
     protected int? ProjectId => Session.ProjectId;
 
-    public override Task OnNavigatedToAsync() => LoadAsync();
+    public override async Task OnNavigatedToAsync()
+    {
+        if (UsesHouseFilter && ProjectId is { } projectId)
+        {
+            await RunAsync(() => Filters.LoadHousesAsync(Api, projectId));
+        }
+
+        await LoadAsync();
+    }
+
+    [RelayCommand]
+    private Task SearchFiltersAsync()
+    {
+        Filters.Apply();
+        Page = 1;
+        return LoadAsync();
+    }
+
+    [RelayCommand]
+    private Task ClearFiltersAsync()
+    {
+        Filters.Clear();
+        Page = 1;
+        return LoadAsync();
+    }
 
     /// <summary>ดึงข้อมูลหนึ่งหน้า — หน้าจอแต่ละหน้าประกอบ query เอง</summary>
     protected abstract Task<PagedResult<TItem>> FetchAsync(CancellationToken ct);

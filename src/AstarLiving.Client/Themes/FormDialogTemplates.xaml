@@ -92,8 +92,25 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <!-- บ้านเลขที่ -->
+                <!-- โครงการ -->
                 <StackPanel Grid.Row="0" Grid.Column="0">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="โครงการ" Style="{StaticResource FieldLabel}" />
+                        <TextBlock Text=" *" Style="{StaticResource FieldLabel}" Foreground="{StaticResource DangerBrush}" />
+                    </StackPanel>
+                    <ComboBox Style="{StaticResource FormComboBox}"
+                              ItemsSource="{Binding Projects}"
+                              ItemTemplate="{StaticResource LabelItemTemplate}"
+                              SelectedItem="{Binding SelectedProject}"
+                              IsEnabled="{Binding CanEdit}"
+                              b:Placeholder.Text="เลือกโครงการ" />
+                    <TextBlock Style="{StaticResource FieldErrorText}" Margin="2,4,0,0"
+                               Text="{Binding ProjectError}"
+                               Visibility="{Binding ProjectError, Converter={StaticResource StringToVisibility}}" />
+                </StackPanel>
+
+                <!-- บ้านเลขที่ -->
+                <StackPanel Grid.Row="0" Grid.Column="2">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="บ้านเลขที่" Style="{StaticResource FieldLabel}" />
                         <TextBlock Text=" *" Style="{StaticResource FieldLabel}" Foreground="{StaticResource DangerBrush}" />
@@ -108,7 +125,7 @@
                 </StackPanel>
 
                 <!-- ชื่อ - นามสกุล -->
-                <StackPanel Grid.Row="0" Grid.Column="2">
+                <StackPanel Grid.Row="2" Grid.Column="0">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="ชื่อ - นามสกุล" Style="{StaticResource FieldLabel}" />
                         <TextBlock Text=" *" Style="{StaticResource FieldLabel}" Foreground="{StaticResource DangerBrush}" />
@@ -123,7 +140,7 @@
                 </StackPanel>
 
                 <!-- อัตราส่วนกรรมสิทธิ์ -->
-                <StackPanel Grid.Row="2" Grid.Column="0">
+                <StackPanel Grid.Row="2" Grid.Column="2">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="อัตราส่วนกรรมสิทธิ์" Style="{StaticResource FieldLabel}" />
                         <TextBlock Text=" *" Style="{StaticResource FieldLabel}" Foreground="{StaticResource DangerBrush}" />
@@ -138,7 +155,7 @@
                 </StackPanel>
 
                 <!-- เบอร์โทร -->
-                <StackPanel Grid.Row="2" Grid.Column="2">
+                <StackPanel Grid.Row="4" Grid.Column="0">
                     <TextBlock Text="เบอร์โทร" Style="{StaticResource FieldLabel}" />
                     <TextBox Style="{StaticResource FormTextBox}"
                              b:Placeholder.Text="กรอกเบอร์โทร"
@@ -147,7 +164,7 @@
                 </StackPanel>
 
                 <!-- อีเมล -->
-                <StackPanel Grid.Row="4" Grid.Column="0">
+                <StackPanel Grid.Row="4" Grid.Column="2">
                     <TextBlock Text="อีเมล" Style="{StaticResource FieldLabel}" />
                     <TextBox Style="{StaticResource FormTextBox}"
                              b:Placeholder.Text="กรอกอีเมล"

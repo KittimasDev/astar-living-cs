@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using AstarLiving.Client.Common;
 using AstarLiving.Client.Services;
 using AstarLiving.Domain.Enums;
@@ -24,17 +25,21 @@ public sealed partial class CollectionNoticeRow(CollectionNoticeResponse notice)
 
     public string PeriodText => ThaiFormat.MonthYear(Notice.Month, Notice.Year);
 
+    public string MonthText => Notice.Month is >= 1 and <= 12 ? ThaiFormat.ShortMonths[Notice.Month - 1] : "-";
+
+    public string YearText => Notice.Year.ToString();
+
     public string NoticeTypeText => Notice.NoticesType == NoticeType.FINE ? "ค่าเบี้ยปรับ" : "ค่าทวงถาม";
 
     public string NoticeDateText => ThaiFormat.DocumentDate(Notice.NoticeDate);
 
-    public string FeeText => ThaiFormat.Money(Notice.FeeAmount);
+    public string FeeText => ThaiFormat.Money2(Notice.FeeAmount);
 
     public string StatusText => Notice.Status switch
     {
-        NoticeStatus.PAID => "ชำระแล้ว",
+        NoticeStatus.PAID => "ชำระเงินแล้ว",
         NoticeStatus.CANCELLED => "ยกเลิกแล้ว",
-        _ => "รอชำระ",
+        _ => "ยังไม่ชำระ",
     };
 
     public bool IsPaid => Notice.Status == NoticeStatus.PAID;
@@ -54,26 +59,11 @@ public sealed partial class CollectionNoticePageViewModel(
 {
     public override string Title => "ใบทวงถาม";
 
-    /// <summary>ปี พ.ศ. ที่ใช้กรอง ค่าว่างแปลว่าไม่กรอง</summary>
-    [ObservableProperty]
-    private int? _filterYear;
-
-    [ObservableProperty]
-    private MonthOption? _filterMonth;
-
-    public IReadOnlyList<int> AvailableYears { get; } =
-        Enumerable.Range(ThaiFormat.CurrentBuddhistYear - 5, 7).Reverse().ToList();
-
-    public IReadOnlyList<MonthOption> Months { get; } =
-        Enumerable.Range(1, 12).Select(m => new MonthOption(m, ThaiFormat.FullMonths[m - 1])).ToList();
+    protected override bool UsesHouseFilter => true;
 
     public ObservableCollection<CollectionNoticeRow> SelectedRows { get; } = [];
 
     public bool HasSelection => Items.Any(r => r.IsSelected);
-
-    partial void OnFilterYearChanged(int? value) => _ = ReloadFromFirstPageAsync();
-
-    partial void OnFilterMonthChanged(MonthOption? value) => _ = ReloadFromFirstPageAsync();
 
     protected override async Task<PagedResult<CollectionNoticeRow>> FetchAsync(CancellationToken ct)
     {
@@ -82,9 +72,10 @@ public sealed partial class CollectionNoticePageViewModel(
         var path = new QueryBuilder($"api/v1/projects/{ProjectId}/collections")
             .Add("page", Page)
             .Add("limit", PageSize)
-            .Add("house_no", Query)
-            .Add("year", FilterYear)
-            .Add("month", FilterMonth?.Value)
+            .Add("resident_id", Filters.Applied.ResidentId)
+            .Add("status", Filters.Applied.NoticeStatus)
+            .Add("year", Filters.Applied.Year)
+            .Add("month", Filters.Applied.Month)
             .Add("order_field", OrderField)
             .Add("order_type", OrderType);
 
@@ -100,14 +91,27 @@ public sealed partial class CollectionNoticePageViewModel(
             return row;
         }).ToList();
 
+        OnPropertyChanged(nameof(HasSelection));
+
         return new PagedResult<CollectionNoticeRow>(rows, result.Page);
     }
 
-    private Task ReloadFromFirstPageAsync()
-    {
-        Page = 1;
-        return LoadAsync();
-    }
+    [RelayCommand]
+    private Task ViewAsync(CollectionNoticeRow? row) =>
+        row is null
+            ? Task.CompletedTask
+            : documents.PreviewAsync(
+                $"api/v1/collections/{row.Id}/print",
+                new DocumentError("ไม่พบข้อมูลสำหรับสร้างใบทวงถาม"));
+
+    [RelayCommand]
+    private Task DownloadAsync(CollectionNoticeRow? row) =>
+        row is null
+            ? Task.CompletedTask
+            : documents.SaveAsync(
+                () => Api.GetFileAsync($"api/v1/collections/{row.Id}/print"),
+                $"ใบทวงถาม {row.FullName} {row.Notice.Month:00}-{row.Notice.Year}",
+                new DocumentError("ไม่สามารถดาวน์โหลดเอกสารได้\nเนี่องจากไม่พบข้อมูลสำหรับสร้างใบทวงถาม"));
 
     [RelayCommand]
     private Task PrintOneAsync(CollectionNoticeRow? row) =>
@@ -115,7 +119,7 @@ public sealed partial class CollectionNoticePageViewModel(
             ? Task.CompletedTask
             : documents.OpenAsync($"api/v1/collections/{row.Id}/print", $"ใบทวงถาม-{row.HouseNo}");
 
-    /// <summary>พิมพ์ทุกใบที่ติ๊กไว้รวมเป็นไฟล์เดียว</summary>
+    /// <summary>ทุกใบที่ติ๊กไว้รวมเป็นไฟล์เดียว บันทึกเป็นไฟล์เหมือนเว็บเดิม</summary>
     [RelayCommand]
     private async Task PrintSelectedAsync()
     {
@@ -127,10 +131,11 @@ public sealed partial class CollectionNoticePageViewModel(
             return;
         }
 
-        await documents.OpenAsync(
-            "api/v1/collections/print",
-            new PrintCollectionRequest { CollectionIds = ids },
-            $"ใบทวงถามรวม-{ids.Count}ใบ");
+        // ปีในชื่อไฟล์เป็น ค.ศ. เหมือนเว็บเดิม ไม่ขึ้นกับปฏิทินของเครื่อง
+        await documents.SaveAsync(
+            () => Api.PostFileAsync("api/v1/collections/print", new PrintCollectionRequest { CollectionIds = ids }),
+            string.Create(CultureInfo.InvariantCulture, $"ใบทวงถาม_{DateTime.Now:yyyyMMdd_HHmm}"),
+            new DocumentError("เกิดข้อผิดพลาด", "ไม่สามารถสร้างใบทวงถามได้"));
     }
 
     [RelayCommand]

@@ -92,6 +92,10 @@ public sealed partial class TextInputDialogViewModel(
 {
     public string Title { get; } = title;
 
+    public string CancelText { get; init; } = "ยกเลิก";
+
+    public string ConfirmText { get; init; } = "ยืนยัน";
+
     public string Label { get; } = label;
 
     public string Placeholder { get; } = placeholder;

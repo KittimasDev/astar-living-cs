@@ -29,7 +29,9 @@ public abstract partial class SettingsFormDialogBase : DialogViewModel<bool>
 
     public bool CanEdit => Mode != FormMode.View;
 
-    public string SubmitText => Mode == FormMode.Edit ? "ยืนยัน" : "เพิ่ม";
+    public virtual string SubmitText => Mode == FormMode.Edit ? "ยืนยัน" : "เพิ่ม";
+
+    public bool IsView => Mode == FormMode.View;
 
     public abstract string Title { get; }
 
@@ -76,9 +78,38 @@ public abstract partial class SettingsFormDialogBase : DialogViewModel<bool>
     }
 
     protected static string Format(decimal? value) =>
-        value?.ToString("0.##", CultureInfo.InvariantCulture) ?? string.Empty;
+        value?.ToString("0.############################", CultureInfo.InvariantCulture) ?? string.Empty;
 
     protected static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    /// <summary>
+    /// ช่องที่ไม่บังคับ ตอนแก้ไขต้องส่งข้อความว่างไปด้วย เพราะเครื่องแม่ข้ามค่า null
+    /// ถ้าส่ง null ผู้ใช้จะลบข้อความเดิมออกไม่ได้เลย
+    /// </summary>
+    protected string? Optional(string? value) => Mode == FormMode.Edit ? value?.Trim() ?? string.Empty : Clean(value);
+
+    /// <summary>รูปแบบเดียวกับที่เว็บเดิมบันทึก: บรรทัดคั่นด้วย br แล้วห่อด้วย div ชั้นเดียว</summary>
+    protected static string WrapHtml(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return string.Empty;
+
+        var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+
+        return $"<div>{string.Join("<br>", lines)}</div>";
+    }
+
+    /// <summary>แปลง HTML ที่เก็บไว้กลับเป็นข้อความธรรมดาเพื่อแสดงในช่องกรอก</summary>
+    protected static string StripHtml(string? html)
+    {
+        if (string.IsNullOrWhiteSpace(html)) return string.Empty;
+
+        var withBreaks = System.Text.RegularExpressions.Regex.Replace(
+            html, @"<br\s*/?>|</\s*(div|p)\s*>", "\n", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+        var text = System.Text.RegularExpressions.Regex.Replace(withBreaks, "<.*?>", string.Empty);
+
+        return System.Net.WebUtility.HtmlDecode(text).Replace('\u00a0', ' ').Trim();
+    }
 }
 
 /// <summary>ฟอร์มโครงการ — พอร์ตจาก ProjectFormModal.tsx</summary>
@@ -86,9 +117,14 @@ public sealed partial class ProjectFormDialogViewModel : SettingsFormDialogBase
 {
     private readonly int? _projectId;
 
-    public ProjectFormDialogViewModel(ApiClient api, DialogService dialogs, FormMode mode, ProjectResponse? project = null)
+    private readonly IReadOnlyList<ProjectResponse> _existing;
+
+    public ProjectFormDialogViewModel(
+        ApiClient api, DialogService dialogs, FormMode mode, ProjectResponse? project = null,
+        IReadOnlyList<ProjectResponse>? existing = null)
         : base(api, dialogs, mode)
     {
+        _existing = existing ?? [];
         _projectId = project?.Id;
 
         if (project is null) return;
@@ -231,7 +267,9 @@ public sealed partial class ProjectFormDialogViewModel : SettingsFormDialogBase
     protected override bool Validate()
     {
         ClearError();
-        NameError = string.IsNullOrWhiteSpace(Name) ? "กรุณากรอกชื่อโครงการ" : null;
+        NameError = string.IsNullOrWhiteSpace(Name) ? "กรอกชื่อโครงการ"
+            : _existing.Any(p => p.Id != _projectId && p.Name.Trim() == Name.Trim()) ? "ชื่อโครงการนี้ถูกเพิ่มไว้แล้ว"
+            : null;
 
         return NameError is null;
     }
@@ -246,10 +284,10 @@ public sealed partial class ProjectFormDialogViewModel : SettingsFormDialogBase
             var created = await Api.PostAsync<ProjectResponse>("api/v1/project", new CreateProjectRequest
             {
                 Name = Name.Trim(),
-                Address = Clean(Address),
-                ContactName = Clean(ContactName),
-                ContactPhone = Clean(ContactPhone),
-                ContactFaxPhone = Clean(ContactFaxPhone),
+                Address = Optional(Address),
+                ContactName = Optional(ContactName),
+                ContactPhone = Optional(ContactPhone),
+                ContactFaxPhone = Optional(ContactFaxPhone),
                 Active = Active,
             });
 
@@ -260,10 +298,10 @@ public sealed partial class ProjectFormDialogViewModel : SettingsFormDialogBase
             await Api.PatchAsync<ProjectResponse>($"api/v1/project/{_projectId}", new UpdateProjectRequest
             {
                 Name = Name.Trim(),
-                Address = Clean(Address),
-                ContactName = Clean(ContactName),
-                ContactPhone = Clean(ContactPhone),
-                ContactFaxPhone = Clean(ContactFaxPhone),
+                Address = Optional(Address),
+                ContactName = Optional(ContactName),
+                ContactPhone = Optional(ContactPhone),
+                ContactFaxPhone = Optional(ContactFaxPhone),
                 Active = Active,
             });
 
@@ -305,10 +343,14 @@ public sealed partial class PaymentMethodFormDialogViewModel : SettingsFormDialo
 {
     private readonly int? _methodId;
 
+    private readonly IReadOnlyList<PaymentMethodResponse> _existing;
+
     public PaymentMethodFormDialogViewModel(
-        ApiClient api, DialogService dialogs, FormMode mode, PaymentMethodResponse? method = null)
+        ApiClient api, DialogService dialogs, FormMode mode, PaymentMethodResponse? method = null,
+        IReadOnlyList<PaymentMethodResponse>? existing = null)
         : base(api, dialogs, mode)
     {
+        _existing = existing ?? [];
         _methodId = method?.Id;
 
         if (method is null) return;
@@ -317,7 +359,24 @@ public sealed partial class PaymentMethodFormDialogViewModel : SettingsFormDialo
         Name = method.Name;
         Description = method.Description ?? string.Empty;
         Active = method.Active;
+        CreatedText = FormatDateTime(method.CreatedAt);
+        UpdatedText = FormatDateTime(method.UpdatedAt);
     }
+
+    /// <summary>วันที่แบบเดียวกับเว็บเดิม: dd/MM/ปี พ.ศ. เวลาไทย</summary>
+    private static string FormatDateTime(DateTimeOffset? value)
+    {
+        if (value is not { } stamp) return "-";
+
+        var local = stamp.ToOffset(TimeSpan.FromHours(7));
+
+        return string.Create(
+            CultureInfo.InvariantCulture, $"{local:dd'/'MM'/'}{local.Year + 543}{local: HH':'mm':'ss}");
+    }
+
+    public string CreatedText { get; } = "-";
+
+    public string UpdatedText { get; } = "-";
 
     public override double DialogWidth => 640;
 
@@ -351,7 +410,9 @@ public sealed partial class PaymentMethodFormDialogViewModel : SettingsFormDialo
     {
         ClearError();
         CodeError = string.IsNullOrWhiteSpace(Code) ? "กรุณากรอกรหัสวิธีการชำระเงิน" : null;
-        NameError = string.IsNullOrWhiteSpace(Name) ? "กรุณากรอกชื่อวิธีการชำระเงิน" : null;
+        NameError = string.IsNullOrWhiteSpace(Name) ? "กรอกวิธีการชำระเงิน"
+            : _existing.Any(m => m.Id != _methodId && m.Name.Trim() == Name.Trim()) ? "วิธีชำระเงินนี้ถูกเพิ่มไว้แล้ว"
+            : null;
 
         return CodeError is null && NameError is null;
     }
@@ -362,7 +423,7 @@ public sealed partial class PaymentMethodFormDialogViewModel : SettingsFormDialo
         {
             Code = Code.Trim(),
             Name = Name.Trim(),
-            Description = Clean(Description),
+            Description = Optional(Description),
             Active = Active,
         };
 
@@ -385,14 +446,15 @@ public sealed partial class PaymentMethodFormDialogViewModel : SettingsFormDialo
 /// </summary>
 public sealed partial class RateFormDialogViewModel : SettingsFormDialogBase
 {
-    private readonly int _projectId;
     private readonly int? _settingId;
 
     public RateFormDialogViewModel(
-        ApiClient api, DialogService dialogs, FormMode mode, int projectId, SettingResponse? setting = null)
+        ApiClient api, DialogService dialogs, FormMode mode, IReadOnlyList<ProjectOption> projects,
+        int? projectId, SettingResponse? setting = null)
         : base(api, dialogs, mode)
     {
-        _projectId = projectId;
+        Projects = projects;
+        SelectedProject = projects.FirstOrDefault(p => p.Id == (setting?.ProjectId ?? projectId));
         _settingId = setting?.Id;
 
         if (setting is null) return;
@@ -403,10 +465,27 @@ public sealed partial class RateFormDialogViewModel : SettingsFormDialogBase
         DiscountRate = Format(setting.DiscountRate);
         InvoicePrefix = setting.InvoicePrefix ?? string.Empty;
         ReceiptPrefix = setting.ReceiptPrefix ?? string.Empty;
-        InvoiceNote = setting.InvoiceNote ?? string.Empty;
-        ReceiptNote = setting.ReceiptNote ?? string.Empty;
+        InvoiceNote = StripHtml(setting.InvoiceNote);
+        ReceiptNote = StripHtml(setting.ReceiptNote);
         Active = setting.Active;
+        EffectiveDate = setting.EffectiveDate?.ToDateTime(TimeOnly.MinValue);
     }
+
+    public IReadOnlyList<ProjectOption> Projects { get; }
+
+    /// <summary>เลือกโครงการได้ตอนเพิ่มเท่านั้น เครื่องแม่ไม่ย้ายอัตราข้ามโครงการ</summary>
+    public bool CanSelectProject => Mode == FormMode.Create;
+
+    [ObservableProperty]
+    private ProjectOption? _selectedProject;
+
+    [ObservableProperty]
+    private string? _projectError;
+
+    partial void OnSelectedProjectChanged(ProjectOption? value) => ProjectError = null;
+
+    [ObservableProperty]
+    private DateTime? _effectiveDate;
 
     public override double DialogWidth => 760;
 
@@ -450,6 +529,9 @@ public sealed partial class RateFormDialogViewModel : SettingsFormDialogBase
     [ObservableProperty]
     private string? _collectionFeeError;
 
+    [ObservableProperty]
+    private string? _discountRateError;
+
     protected override bool Validate()
     {
         ClearError();
@@ -458,7 +540,11 @@ public sealed partial class RateFormDialogViewModel : SettingsFormDialogBase
         FineRateError = ValidateNumber(FineRate, "ค่าเบี้ยปรับ", required: false);
         CollectionFeeError = ValidateNumber(CollectionFee, "ค่าทวงถามต่อเดือน", required: false);
 
-        return MaintenanceFeeRateError is null && FineRateError is null && CollectionFeeError is null;
+        DiscountRateError = ValidateNumber(DiscountRate, "ส่วนลด", required: false);
+        ProjectError = SelectedProject is null ? "กรุณาเลือกโครงการ" : null;
+
+        return MaintenanceFeeRateError is null && FineRateError is null && CollectionFeeError is null
+            && DiscountRateError is null && ProjectError is null;
     }
 
     private static string? ValidateNumber(string text, string label, bool required)
@@ -473,23 +559,27 @@ public sealed partial class RateFormDialogViewModel : SettingsFormDialogBase
 
     protected override async Task SaveAsync()
     {
+        var projectId = SelectedProject!.Id;
+
+        // ช่องตัวเลขที่เว้นว่างส่งเป็น 0 เหมือนเว็บเดิม ไม่อย่างนั้นจะลบค่าเดิมไม่ได้
         var request = new UpsertSettingRequest
         {
-            ProjectId = _projectId,
+            ProjectId = projectId,
             MaintenanceFeeRate = ParseNumber(MaintenanceFeeRate),
-            FineRate = ParseNumber(FineRate),
-            CollectionFee = ParseNumber(CollectionFee),
-            DiscountRate = ParseNumber(DiscountRate),
-            InvoicePrefix = Clean(InvoicePrefix),
-            ReceiptPrefix = Clean(ReceiptPrefix),
-            InvoiceNote = Clean(InvoiceNote),
-            ReceiptNote = Clean(ReceiptNote),
+            FineRate = ParseNumber(FineRate) ?? 0m,
+            CollectionFee = ParseNumber(CollectionFee) ?? 0m,
+            DiscountRate = ParseNumber(DiscountRate) ?? 0m,
+            InvoicePrefix = Optional(InvoicePrefix),
+            ReceiptPrefix = Optional(ReceiptPrefix),
+            InvoiceNote = WrapHtml(InvoiceNote),
+            ReceiptNote = WrapHtml(ReceiptNote),
+            EffectiveDate = EffectiveDate is { } date ? DateOnly.FromDateTime(date) : null,
             Active = Active,
         };
 
         if (_settingId is null)
         {
-            await Api.PostAsync<SettingResponse>($"api/v1/projects/{_projectId}/settings", request);
+            await Api.PostAsync<SettingResponse>($"api/v1/projects/{projectId}/settings", request);
         }
         else
         {
@@ -523,18 +613,20 @@ public sealed partial class NoticeTemplateFormDialogViewModel : SettingsFormDial
         IntroductionDetail = StripHtml(template.IntroductionDetail);
         AdditionalDetail = StripHtml(template.AdditionalDetail);
         ClosureText = StripHtml(template.ClosureText);
-        ClosingWord = template.ClosingWord;
+        ClosingWord = StripHtml(template.ClosingWord);
         Remark = StripHtml(template.Remark);
         Active = template.Active;
     }
 
     public override double DialogWidth => 760;
 
+    public override string SubmitText => Mode == FormMode.Edit ? "แก้ไข" : "เพิ่ม";
+
     public override string Title => Mode switch
     {
-        FormMode.Create => "เพิ่มเทมเพลตใบทวงถาม",
-        FormMode.Edit => "แก้ไขเทมเพลตใบทวงถาม",
-        _ => "รายละเอียดเทมเพลตใบทวงถาม",
+        FormMode.Create => "เพิ่มเทมเพลตค่าทวงถาม",
+        FormMode.Edit => "แก้ไขเทมเพลตค่าทวงถาม",
+        _ => "รายละเอียดเทมเพลตค่าทวงถาม",
     };
 
     /// <summary>ตัวแทนที่ในเนื้อหา ผู้ใช้ต้องรู้ว่าพิมพ์อะไรได้บ้าง</summary>
@@ -561,14 +653,22 @@ public sealed partial class NoticeTemplateFormDialogViewModel : SettingsFormDial
     [ObservableProperty]
     private string? _topicNameError;
 
+    [ObservableProperty]
+    private string? _closingWordError;
+
     partial void OnTopicNameChanged(string value) => TopicNameError = null;
+
+    partial void OnClosingWordChanged(string value) => ClosingWordError = null;
 
     protected override bool Validate()
     {
         ClearError();
         TopicNameError = string.IsNullOrWhiteSpace(TopicName) ? "กรุณากรอกชื่อหัวข้อ" : null;
 
-        return TopicNameError is null;
+        // คอลัมน์ closing_word เก็บได้ 255 ตัวอักษรรวมแท็ก HTML
+        ClosingWordError = WrapHtml(ClosingWord).Length > 255 ? "ข้อความปิดท้ายยาวเกินไป" : null;
+
+        return TopicNameError is null && ClosingWordError is null;
     }
 
     protected override async Task SaveAsync()
@@ -578,8 +678,8 @@ public sealed partial class NoticeTemplateFormDialogViewModel : SettingsFormDial
             TopicName = TopicName.Trim(),
             IntroductionDetail = WrapHtml(IntroductionDetail),
             AdditionalDetail = WrapHtml(AdditionalDetail),
-            ClosureText = WrapHtml(ClosureText),
-            ClosingWord = Clean(ClosingWord),
+            ClosureText = ClosureText.Trim(),
+            ClosingWord = WrapHtml(ClosingWord),
             Remark = WrapHtml(Remark),
             ProjectId = _projectId,
             Active = Active,
@@ -593,29 +693,5 @@ public sealed partial class NoticeTemplateFormDialogViewModel : SettingsFormDial
         {
             await Api.PatchAsync<NoticeTemplateResponse>($"api/v1/notice_template/{_templateId}", request);
         }
-    }
-
-    /// <summary>ห่อแต่ละย่อหน้าด้วย div ให้ตรงกับที่ตัวแก้ไขของเว็บเดิมบันทึกไว้</summary>
-    private static string? WrapHtml(string text)
-    {
-        if (string.IsNullOrWhiteSpace(text)) return null;
-
-        var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
-
-        return string.Concat(lines.Select(line =>
-            $"<div>{System.Net.WebUtility.HtmlEncode(line)}</div>"));
-    }
-
-    /// <summary>แปลง HTML ที่เก็บไว้กลับเป็นข้อความธรรมดาเพื่อแสดงในช่องกรอก</summary>
-    private static string StripHtml(string? html)
-    {
-        if (string.IsNullOrWhiteSpace(html)) return string.Empty;
-
-        var withBreaks = System.Text.RegularExpressions.Regex.Replace(
-            html, @"</\s*(div|p|br)\s*>", "\n", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-
-        var text = System.Text.RegularExpressions.Regex.Replace(withBreaks, "<.*?>", string.Empty);
-
-        return System.Net.WebUtility.HtmlDecode(text).Trim();
     }
 }

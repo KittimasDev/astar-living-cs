@@ -9,59 +9,40 @@
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=pages:CreditNotePageViewModel}">
 
-    <ctl:ListPageShell SearchPlaceholder="ค้นหาบ้านเลขที่"
-                       ShowCreate="False"
-                       EmptyMessage="ไม่มีรายการให้ลดหนี้">
+    <ctl:ListPageShell ShowSearch="False" CreateText="ลดหนี้" EmptyMessage="ไม่มีข้อมูล">
 
         <ctl:ListPageShell.Filters>
-            <StackPanel Orientation="Horizontal">
-                <StackPanel Margin="0,0,12,0">
-                    <TextBlock Text="ปี (พ.ศ.)" Style="{StaticResource FieldLabel}" />
-                    <ComboBox Style="{StaticResource PillComboBox}" Width="130"
-                              b:Placeholder.Text="ทุกปี"
-                              ItemsSource="{Binding AvailableYears}"
-                              SelectedItem="{Binding FilterYear}" />
-                </StackPanel>
-
-                <StackPanel>
-                    <TextBlock Text="เดือน" Style="{StaticResource FieldLabel}" />
-                    <ComboBox Style="{StaticResource PillComboBox}" Width="160"
-                              b:Placeholder.Text="ทุกเดือน"
-                              ItemsSource="{Binding Months}"
-                              SelectedItem="{Binding FilterMonth}" />
-                </StackPanel>
-            </StackPanel>
+            <ctl:FilterPanel Fields="invoice,house;year,month" />
         </ctl:ListPageShell.Filters>
 
         <ctl:ListPageShell.Table>
-            <DataGrid Style="{StaticResource AppDataGrid}" ItemsSource="{Binding Items}">
+            <DataGrid Style="{StaticResource AppDataGrid}" ItemsSource="{Binding Items}"
+                      CanUserSortColumns="True" b:ServerSort.Command="{Binding SortByCommand}">
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="บ้านเลขที่" Binding="{Binding HouseNo}" Width="*" MinWidth="110" ElementStyle="{StaticResource LeftCell}" />
-                    <DataGridTextColumn Header="ชื่อ-นามสกุล" Binding="{Binding FullName}" Width="2*" MinWidth="200" ElementStyle="{StaticResource LeftCell}" />
-                    <DataGridTextColumn Header="เลขที่ใบแจ้งหนี้" Binding="{Binding InvNo}" Width="1.4*" MinWidth="160" ElementStyle="{StaticResource LeftCell}" />
-                    <DataGridTextColumn Header="งวด" Binding="{Binding PeriodText}" Width="*" MinWidth="95" ElementStyle="{StaticResource LeftCell}" />
-                    <DataGridTextColumn Header="ค่าปรับ (บาท)" Binding="{Binding FineText}" Width="Auto" MinWidth="131"
-                                        ElementStyle="{StaticResource NumberCell}" />
-                    <DataGridTextColumn Header="ค่าทวงถาม (บาท)" Binding="{Binding CollectionText}" Width="Auto" MinWidth="153"
-                                        ElementStyle="{StaticResource NumberCell}" />
-                    <DataGridTextColumn Header="ยอดรวม (บาท)" Binding="{Binding TotalText}" Width="Auto" MinWidth="140"
-                                        ElementStyle="{StaticResource NumberCell}" />
-                    <DataGridTextColumn Header="สถานะ" Binding="{Binding StatusText}" Width="Auto" MinWidth="120"
-                                        ElementStyle="{StaticResource CenterCell}" />
-                    <DataGridTextColumn Header="เหตุผลที่ลดหนี้" Binding="{Binding DeductedReason}" Width="1.6*" MinWidth="200" ElementStyle="{StaticResource LeftCell}" />
-
-                    <DataGridTemplateColumn Header="" Width="130" MinWidth="130">
+                    <!-- เลขลำดับนับต่อเนื่องข้ามหน้า เหมือนระบบเดิม -->
+                    <DataGridTemplateColumn HeaderStyle="{StaticResource CenterColumnHeader}" Header="ลำดับที่" Width="100" CanUserSort="False">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
-                                <Button Style="{StaticResource SecondaryButton}"
-                                        Height="32" MinWidth="100" FontSize="{StaticResource FontSizeSm}"
-                                        Content="ลดหนี้"
-                                        IsEnabled="{Binding CanReduce}"
-                                        Command="{Binding DataContext.ReduceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                        CommandParameter="{Binding}" />
+                                <TextBlock HorizontalAlignment="Center">
+                                    <TextBlock.Text>
+                                        <MultiBinding Converter="{StaticResource RowNumber}">
+                                            <Binding />
+                                            <Binding Path="DataContext.Items" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                            <Binding Path="DataContext.Page" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                        </MultiBinding>
+                                    </TextBlock.Text>
+                                </TextBlock>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="เลขที่ใบแจ้งหนี้" Binding="{Binding InvNo}" Width="220" CanUserSort="False" ElementStyle="{StaticResource LeftCell}" />
+                    <DataGridTextColumn Header="บ้านเลขที่" Binding="{Binding HouseNo}" Width="140" CanUserSort="False" ElementStyle="{StaticResource LeftCell}" />
+                    <DataGridTextColumn Header="ชื่อ-นามสกุล" Binding="{Binding FullName}" Width="*" CanUserSort="False" ElementStyle="{StaticResource LeftCell}" />
+                    <DataGridTextColumn HeaderStyle="{StaticResource RightColumnHeader}" Header="ค่าเบี้ยปรับ (บาท)" Binding="{Binding FineText}" Width="220" CanUserSort="False" ElementStyle="{StaticResource NumberCell}" />
+                    <DataGridTextColumn HeaderStyle="{StaticResource RightColumnHeader}" Header="ค่าทวงถาม (บาท)" Binding="{Binding CollectionText}" Width="220" CanUserSort="False" ElementStyle="{StaticResource NumberCell}" />
+                    <DataGridTextColumn HeaderStyle="{StaticResource RightColumnHeader}" Header="ยอดที่ลด (บาท)" Binding="{Binding TotalText}" Width="200" CanUserSort="False" ElementStyle="{StaticResource NumberCell}" />
+                    <DataGridTextColumn Header="เดือน" Binding="{Binding MonthText}" Width="90" CanUserSort="False" ElementStyle="{StaticResource LeftCell}" />
+                    <DataGridTextColumn Header="ปี" Binding="{Binding YearText}" Width="90" CanUserSort="False" ElementStyle="{StaticResource LeftCell}" />
                 </DataGrid.Columns>
             </DataGrid>
         </ctl:ListPageShell.Table>

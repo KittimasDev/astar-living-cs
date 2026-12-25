@@ -33,15 +33,13 @@ public enum ReportSource
     SummaryByResident,
 }
 
+
 /// <summary>คำอธิบายของรายงานหนึ่งชนิด: ชื่อแท็บ ชนิดที่ส่งไป API และคอลัมน์ที่จะแสดง</summary>
 public sealed record ReportTab(
     string Label,
     string Type,
     IReadOnlyList<ReportColumn> Columns,
     ReportSource Source = ReportSource.PaymentReport);
-
-/// <summary>ตัวเลือกบ้านในแท็บที่ต้องระบุบ้านก่อน</summary>
-public sealed record ResidentOption(int Id, string Label);
 
 /// <summary>
 /// คอลัมน์หนึ่งของรายงาน
@@ -57,7 +55,10 @@ public sealed record ReportColumn(
     ReportColumnKind Kind = ReportColumnKind.Text,
     string? SourceKey = null,
     double? Width = null,
-    double? MinWidth = null)
+    double? MinWidth = null,
+    string? Sort = null,
+    double ExcelWidth = 18,
+    string EmptyText = "")
 {
     public string ReadFrom => SourceKey ?? Key;
 }
@@ -100,9 +101,8 @@ public sealed class ReportRow(IReadOnlyDictionary<string, string> cells)
 /// <summary>
 /// รายงาน — พอร์ตจาก ReportContent.tsx
 ///
-/// ทั้งหกแท็บใช้เส้นทางเดียวกันต่างกันที่พารามิเตอร์ type
 /// คอลัมน์ของแต่ละชนิดต่างกันมาก จึงอ่านผลลัพธ์เป็น JSON ดิบแล้วจัดรูปแบบตามตารางคอลัมน์
-/// วิธีนี้ทำให้เพิ่มรายงานใหม่ได้โดยไม่ต้องสร้างคลาสใหม่ทุกครั้ง
+/// ตัวกรองมีผลเมื่อกด "ค้นหา" และถูกล้างเมื่อเปลี่ยนแท็บ แบ่งหน้าละสิบแถวและเรียงที่เครื่องแม่
 /// </summary>
 public sealed partial class ReportPageViewModel(
     ApiClient api,
@@ -110,106 +110,128 @@ public sealed partial class ReportPageViewModel(
     DialogService dialogs,
     DocumentService documents) : PageViewModel
 {
+    private const int PageSize = ListPage.PageSize;
+
     private static readonly ReportTab[] Tabs =
     [
         // ชื่อหัวคอลัมน์และลำดับยกมาจากระบบเดิมทั้งหมด เพื่อให้รายงานที่พิมพ์ออกมาเทียบกันได้
-        new("ค้างชำระ", "REPORT_OUTSTANDING",
+        new("รายงานค้างชำระ", "REPORT_OUTSTANDING",
         [
             new("ลำดับ", "index", ReportColumnKind.Sequence),
-            new("บ้านเลขที่", "house_no", ReportColumnKind.Text, null, 110),
-            new("ชื่อ-นามสกุล", "full_name", ReportColumnKind.Text, null, 200),
-            new("เดือน", "month", ReportColumnKind.MonthAbbr, null, 90),
-            new("ปี (พ.ศ.)", "year", ReportColumnKind.Text, null, 90),
-            new("ค่าส่วนกลาง (บาท)", "amount_due", ReportColumnKind.Money),
-            new("ค่าเบี้ยปรับ (10%)", "fine", ReportColumnKind.Money),
-            new("ค่าทวงถาม", "collection_fee", ReportColumnKind.Money),
+            new("บ้านเลขที่", "house_no", Width: 110, Sort: "resident_id", ExcelWidth: 15),
+            new("ชื่อ-นามสกุล", "full_name", Width: 200),
+            new("เดือน", "month", ReportColumnKind.MonthAbbr, Width: 90, Sort: "month", ExcelWidth: 15),
+            new("ปี (พ.ศ.)", "year", Width: 90, Sort: "year", ExcelWidth: 15),
+            new("ค่าส่วนกลาง (บาท)", "amount_due", ReportColumnKind.Money, Sort: "amount_due"),
+            new("ค่าเบี้ยปรับ (10%)", "fine", ReportColumnKind.Money, Sort: "fine"),
+            new("ค่าทวงถาม", "collection_fee", ReportColumnKind.Money, Sort: "collection_fee"),
         ]),
 
-        new("การชำระเงิน", "REPORT_PAYMENT",
+        new("รายงานการชำระเงินส่วนกลาง", "REPORT_PAYMENT",
         [
             new("ลำดับ", "index", ReportColumnKind.Sequence),
-            new("เลขที่ใบเสร็จ", "receipt_no", ReportColumnKind.Text, null, 150),
-            new("บ้านเลขที่", "house_no", ReportColumnKind.Text, null, 110),
-            new("ชื่อ-นามสกุล", "full_name", ReportColumnKind.Text, null, 200),
-            new("ยอดชำระ (บาท)", "total_amount", ReportColumnKind.Money),
+            new("เลขที่ใบเสร็จ", "receipt_no", Width: 150, Sort: "receipt_no"),
+            new("บ้านเลขที่", "house_no", Width: 110, Sort: "resident_id"),
+            new("ชื่อ-นามสกุล", "full_name", Width: 200),
+            new("ยอดชำระ (บาท)", "total_amount", ReportColumnKind.Money, Sort: "total_amount"),
             // ระบบเดิมใช้วันที่ออกใบเสร็จในคอลัมน์ชื่อ "วันที่ชำระ" ไม่ใช่ payment_date
-            new("วันที่ชำระ", "issue_date", ReportColumnKind.Date, null, 130),
-            new("วิธีการชำระเงิน", "payment_method_name", ReportColumnKind.Text, null, 150),
-            new("ผู้ออกใบเสร็จ", "user_full_name", ReportColumnKind.Text, null, 170),
-            new("สถานะ", "status", ReportColumnKind.ReceiptStatus, "rejected_reason", 100),
+            new("วันที่ชำระ", "issue_date", ReportColumnKind.Date, Width: 130),
+            new("วิธีการชำระเงิน", "payment_method_name", Width: 150),
+            new("ผู้ออกใบเสร็จ", "user_full_name", Width: 170),
+            new("สถานะ", "status", ReportColumnKind.ReceiptStatus, "rejected_reason", 100, ExcelWidth: 12),
             // ชื่อหัวคอลัมน์ของเดิมมีช่องว่างต่อท้าย คงไว้ให้ตรง
             new("หมายเหตุ ", "rejected_reason"),
         ]),
 
-        new("ใบแจ้งค่าใช้จ่าย", "REPORT_INVOICE",
+        new("รายงานใบแจ้งค่าใช้จ่าย", "REPORT_INVOICE",
         [
             new("ลำดับ", "index", ReportColumnKind.Sequence),
-            new("เดือนและปี", "month_th", ReportColumnKind.Text, null, 130),
-            new("จำนวนใบแจ้งหนี้", "count_pm", ReportColumnKind.Integer),
-            new("ผู้ออกใบแจ้งหนี้", "created_user", ReportColumnKind.Text, null, 170),
-            new("ยอดรวมทั้งหมด (บาท)", "total", ReportColumnKind.Money),
-            new("ชำระแล้ว (บาท)", "total_paid", ReportColumnKind.Money),
-            new("ค้างชำระ (บาท)", "total_not_paid", ReportColumnKind.Money),
+            new("เดือนและปี", "month_th", Width: 130, Sort: "monthTH"),
+            new("จำนวนใบแจ้งหนี้", "count_pm", ReportColumnKind.Integer, Sort: "countPm"),
+            new("ผู้ออกใบแจ้งหนี้", "created_user", Width: 170, Sort: "createdUser"),
+            new("ยอดรวมทั้งหมด (บาท)", "total", ReportColumnKind.Money, Sort: "total"),
+            new("ชำระแล้ว (บาท)", "total_paid", ReportColumnKind.Money, Sort: "totalPaid"),
+            new("ค้างชำระ (บาท)", "total_not_paid", ReportColumnKind.Money, Sort: "totalNotPaid"),
         ]),
 
-        new("ค่าปรับและค่าทวงถาม", "REPORT_FINE",
+        new("รายงานค่าปรับและค่าทวงถาม", "REPORT_FINE",
         [
             new("ลำดับ", "index", ReportColumnKind.Sequence),
-            new("เดือนและปี", "month_th", ReportColumnKind.Text, null, 130),
-            new("บ้านเลขที่", "resident_house_no", ReportColumnKind.Text, null, 110),
-            new("ชื่อ-นามสกุล", "resident_full_name", ReportColumnKind.Text, null, 200),
-            new("ค่าเบี้ยปรับ (10%)", "fine", ReportColumnKind.Money),
-            new("ค่าทวงถาม (บาท)", "collection_fee", ReportColumnKind.Money),
-            new("รวมทั้งหมด (บาท)", "total_due", ReportColumnKind.Money),
-            new("สถานะการชำระ", "payment_status", ReportColumnKind.PaymentStatusText, null, 130),
-            new("หมายเหตุ", "note"),
-            new("วันที่ทำรายการ", "created_at", ReportColumnKind.ShortDate, null, 130),
-            new("ผู้ทำรายการ", "created_by_name", ReportColumnKind.Text, null, 170),
+            new("เดือนและปี", "month_th", Width: 130, Sort: "monthTH"),
+            new("บ้านเลขที่", "resident_house_no", Width: 110, Sort: "resident_house_no"),
+            new("ชื่อ-นามสกุล", "resident_full_name", Width: 200, Sort: "resident_full_name"),
+            new("ค่าเบี้ยปรับ (10%)", "fine", ReportColumnKind.Money, Sort: "fine"),
+            new("ค่าทวงถาม (บาท)", "collection_fee", ReportColumnKind.Money, Sort: "collection_fee"),
+            new("รวมทั้งหมด (บาท)", "total_due", ReportColumnKind.Money, Sort: "total_amount"),
+            new("สถานะการชำระ", "payment_status", ReportColumnKind.PaymentStatusText, Width: 130, Sort: "payment_status"),
+            new("หมายเหตุ", "note", Sort: "note", EmptyText: "-"),
+            new("วันที่ทำรายการ", "created_at", ReportColumnKind.ShortDate, Width: 130, Sort: "created_at"),
+            new("ผู้ทำรายการ", "created_by_name", Width: 170, Sort: "created_by_name", EmptyText: "-"),
         ]),
 
         // ระบบเดิมปิดแท็บนี้ไว้ แต่ผมเปิดไว้เพราะข้อมูลมีอยู่จริงและใช้งานได้
         // คอลัมน์ยึดตามที่ของเดิมเคยนิยามไว้ทั้งหมด
-        new("รายรับอื่น ๆ", "REPORT_REVENUE",
+        new("รายงานรายรับอื่น ๆ", "REPORT_REVENUE",
         [
             new("ลำดับ", "index", ReportColumnKind.Sequence),
-            new("เลขที่ใบเสร็จ", "receipt_no", ReportColumnKind.Text, null, 150),
-            new("บ้านเลขที่", "house_no", ReportColumnKind.Text, null, 110),
-            new("ชื่อ-นามสกุล", "full_name", ReportColumnKind.Text, null, 200),
+            new("เลขที่ใบเสร็จ", "receipt_no", Width: 150, Sort: "receipt_no"),
+            new("บ้านเลขที่", "house_no", Width: 110, Sort: "resident_id", ExcelWidth: 12),
+            new("ชื่อ-นามสกุล", "full_name", Width: 200),
             // เครื่องแม่ประกอบข้อความนี้จากรายการย่อยในใบเสร็จมาให้แล้ว
             // ปล่อยให้ยืดรับพื้นที่ที่เหลือ แต่ตั้งขั้นต่ำไว้กว้างกว่าคอลัมน์อื่น
             // เพราะเป็นคอลัมน์ที่มีข้อความยาวที่สุดในรายงานทั้งหมด
-            new("รายละเอียด", "detail", ReportColumnKind.Text, null, null, 300),
-            new("ยอดชำระ (บาท)", "total_amount", ReportColumnKind.Money),
-            new("วันที่ชำระ", "issue_date", ReportColumnKind.Date, null, 130),
-            new("สถานะ", "status", ReportColumnKind.ReceiptStatus, "rejected_reason", 100),
+            new("รายละเอียด", "detail", MinWidth: 300),
+            new("ยอดชำระ (บาท)", "total_amount", ReportColumnKind.Money, Sort: "total_amount"),
+            new("วันที่ชำระ", "issue_date", ReportColumnKind.Date, Width: 130, ExcelWidth: 15),
+            new("สถานะ", "status", ReportColumnKind.ReceiptStatus, "rejected_reason", 100, ExcelWidth: 12),
             new("หมายเหตุ ", "rejected_reason"),
         ]),
 
         // หนึ่งแถวต่อหนึ่งบ้าน รวมยอดทุกงวดแล้ว
-        new("ค้างชำระแจ้งกรรมการ", "SUMMARY_BY_HOUSE",
+        new("รายงานค้างชำระแจ้งกรรมการ", "SUMMARY_BY_HOUSE",
         [
             new("ลำดับ", "index", ReportColumnKind.Sequence),
-            new("บ้านเลขที่", "house_no", ReportColumnKind.Text, null, 110),
-            new("ชื่อ-นามสกุล", "full_name", ReportColumnKind.Text, null, 200),
-            new("ค่าส่วนกลาง (บาท)", "common_fee", ReportColumnKind.Money),
-            new("ค่าเบี้ยปรับ (10%)", "fine", ReportColumnKind.Money),
-            new("ค่าทวงถาม (บาท)", "collection_fee", ReportColumnKind.Money),
-            new("รวมทั้งหมด (บาท)", "total", ReportColumnKind.Money),
+            new("บ้านเลขที่", "house_no", Width: 110, Sort: "resident_id", ExcelWidth: 15),
+            new("ชื่อ-นามสกุล", "full_name", Width: 200),
+            new("ค่าส่วนกลาง (บาท)", "common_fee", ReportColumnKind.Money, Sort: "common_fee"),
+            new("ค่าเบี้ยปรับ (10%)", "fine", ReportColumnKind.Money, Sort: "fine"),
+            new("ค่าทวงถาม (บาท)", "collection_fee", ReportColumnKind.Money, Sort: "collection_fee"),
+            new("รวมทั้งหมด (บาท)", "total", ReportColumnKind.Money, Sort: "total"),
         ], ReportSource.SummaryByHouse),
 
         // หนึ่งแถวต่อหนึ่งงวดของบ้านหลังเดียว ต้องเลือกบ้านก่อนจึงจะมีข้อมูล
-        new("ค้างชำระแจ้งลูกบ้าน", "SUMMARY_BY_RESIDENT",
+        new("รายงานค้างชำระแจ้งลูกบ้าน", "SUMMARY_BY_RESIDENT",
         [
             new("ลำดับ", "index", ReportColumnKind.Sequence),
-            new("เดือน", "month", ReportColumnKind.MonthAbbr, null, 90),
-            new("ปี (พ.ศ.)", "year", ReportColumnKind.Text, null, 90),
-            new("เลขที่ใบแจ้งหนี้", "inv_no", ReportColumnKind.Text, null, 150),
+            new("เดือน", "month", ReportColumnKind.MonthAbbr, Width: 90),
+            new("ปี (พ.ศ.)", "year", Width: 90),
+            new("เลขที่ใบแจ้งหนี้", "inv_no", Width: 150),
             new("ค่าส่วนกลาง (บาท)", "common_fee", ReportColumnKind.Money),
             new("ค่าเบี้ยปรับ (10%)", "fine", ReportColumnKind.Money),
             new("ค่าทวงถาม (บาท)", "collection_fee", ReportColumnKind.Money),
             new("ยอดที่ต้องชำระ (บาท)", "total", ReportColumnKind.Money),
         ], ReportSource.SummaryByResident),
     ];
+
+    /// <summary>ค่าตัวกรองที่ส่งไปเครื่องแม่</summary>
+    private sealed record ReportQuery(
+        int? ResidentId = null,
+        int? Year = null,
+        int? Month = null,
+        int? YearStart = null,
+        int? YearEnd = null,
+        string? IssuerName = null,
+        string? ReceiptNo = null,
+        string? Active = null,
+        string? MethodName = null,
+        DateOnly? Start = null,
+        DateOnly? End = null);
+
+    private sealed record ReportData(List<ReportRow> Rows, SummaryExpensesTotalResponse? Totals, int TotalPages);
+
+    private ReportQuery _applied = new();
+    private string? _orderField;
+    private string? _orderType;
 
     public override string Title => "รายงาน";
 
@@ -230,20 +252,48 @@ public sealed partial class ReportPageViewModel(
     [ObservableProperty]
     private ReportTab _selectedTab = Tabs[0];
 
-    [ObservableProperty]
-    private int _year = ThaiFormat.CurrentBuddhistYear;
+    // ── ตัวกรอง ──────────────────────────────────────────────────────────
 
-    [ObservableProperty]
-    private MonthOption? _month;
+    public ObservableCollection<OptionItem> Houses { get; } = [];
 
-    [ObservableProperty]
-    private string _houseNo = string.Empty;
+    [ObservableProperty] private OptionItem? _selectedHouse;
+    [ObservableProperty] private int? _year;
+    [ObservableProperty] private int? _month;
+    [ObservableProperty] private int? _yearStart;
+    [ObservableProperty] private int? _yearEnd;
+    [ObservableProperty] private string _issuerName = string.Empty;
+    [ObservableProperty] private string _receiptNo = string.Empty;
+    [ObservableProperty] private StatusOption? _activeStatus;
+    [ObservableProperty] private string? _paymentMethod;
+    [ObservableProperty] private DateTime? _paymentStart;
+    [ObservableProperty] private DateTime? _paymentEnd;
 
-    public IReadOnlyList<int> AvailableYears { get; } =
-        Enumerable.Range(ThaiFormat.CurrentBuddhistYear - 5, 7).Reverse().ToList();
+    public IReadOnlyList<FilterChoice> Years { get; } = FilterChoice.Years();
 
-    public IReadOnlyList<MonthOption> Months { get; } =
-        Enumerable.Range(1, 12).Select(m => new MonthOption(m, ThaiFormat.FullMonths[m - 1])).ToList();
+    public IReadOnlyList<FilterChoice> Months { get; } =
+        Enumerable.Range(1, 12)
+            .Select(m => new FilterChoice(m, ThaiFormat.ShortMonths[m - 1]))
+            .Prepend(new FilterChoice(null, "ทุกเดือน"))
+            .ToList();
+
+    public IReadOnlyList<StatusOption> ActiveStatuses { get; } =
+        [new("true", "ใช้งาน"), new("false", "ยกเลิก")];
+
+    public IReadOnlyList<string> PaymentMethods { get; } = ["เช็ค", "เงินสด", "โอนเงินผ่านธนาคาร"];
+
+    public bool ShowPeriodFilters => SelectedTab.Type is
+        "REPORT_OUTSTANDING" or "REPORT_FINE" or "SUMMARY_BY_HOUSE" or "SUMMARY_BY_RESIDENT";
+
+    public bool ShowPaymentFilters => SelectedTab.Type is "REPORT_PAYMENT" or "REPORT_REVENUE";
+
+    public bool ShowUsageFilters => SelectedTab.Type == "REPORT_INVOICE";
+
+    public bool ShowHouseFilter => !ShowUsageFilters;
+
+    /// <summary>แท็บแจ้งลูกบ้านต้องเลือกบ้านก่อน</summary>
+    public bool RequiresResident => SelectedTab.Source == ReportSource.SummaryByResident;
+
+    // ── ผลลัพธ์ ──────────────────────────────────────────────────────────
 
     /// <summary>ยอดรวมสี่ก้อนที่แสดงเป็นการ์ดใต้ตาราง เฉพาะสองแท็บที่ดึงจากสรุปค่าใช้จ่าย</summary>
     [ObservableProperty]
@@ -258,234 +308,394 @@ public sealed partial class ReportPageViewModel(
     partial void OnSummaryTotalsChanged(SummaryExpensesTotalResponse? value) =>
         OnPropertyChanged(nameof(ShowSummaryCard));
 
-    /// <summary>แท็บแจ้งลูกบ้านต้องเลือกบ้านก่อน จึงต้องโชว์ช่องเลือกให้เห็นชัด</summary>
-    public bool RequiresResident => SelectedTab.Source == ReportSource.SummaryByResident;
-
-    public ObservableCollection<ResidentOption> Residents { get; } = [];
-
-    [ObservableProperty]
-    private ResidentOption? _selectedResident;
-
-    partial void OnSelectedResidentChanged(ResidentOption? value) => _ = LoadAsync();
-
     public bool IsEmpty => Rows.Count == 0 && !IsBusy;
 
-    public override Task OnNavigatedToAsync() => LoadAsync();
+    // ── เลขหน้า (ชื่อสมาชิกตรงกับที่ PaginationBar ผูกไว้) ──────────────
 
-    partial void OnSelectedTabChanged(ReportTab value) => _ = LoadAsync();
+    [ObservableProperty] private int _page = 1;
+    [ObservableProperty] private int _totalPages;
 
-    partial void OnYearChanged(int value) => _ = LoadAsync();
+    public ObservableCollection<int> PageNumbers { get; } = [];
 
-    partial void OnMonthChanged(MonthOption? value) => _ = LoadAsync();
+    public bool HasPreviousPage => Page > 1;
+
+    public bool HasNextPage => Page < TotalPages;
 
     [RelayCommand]
+    private Task GoToPageAsync(int page)
+    {
+        if (IsBusy || page < 1 || page > Math.Max(TotalPages, 1) || page == Page) return Task.CompletedTask;
+
+        Page = page;
+        return LoadAsync();
+    }
+
+    [RelayCommand]
+    private Task PreviousPageAsync() => GoToPageAsync(Page - 1);
+
+    [RelayCommand]
+    private Task NextPageAsync() => GoToPageAsync(Page + 1);
+
+    /// <summary>สลับการเรียง: น้อยไปมาก → มากไปน้อย → ค่าเริ่มต้น คืนทิศทางที่ใช้อยู่ของคอลัมน์นั้น</summary>
+    public async Task<string?> SortByAsync(ReportColumn column)
+    {
+        if (column.Sort is null || IsBusy) return column.Sort == _orderField ? _orderType : null;
+
+        (_orderField, _orderType) = _orderField != column.Sort ? (column.Sort, "ASC")
+            : _orderType == "ASC" ? (column.Sort, "DESC")
+            : ((string?)null, (string?)null);
+
+        Page = 1;
+        var direction = _orderType;
+        await LoadAsync();
+        return direction;
+    }
+
+    public override async Task OnNavigatedToAsync()
+    {
+        if (Columns.Count == 0) ShowColumns();
+
+        if (session.ProjectId is { } projectId)
+        {
+            await RunAsync(async () =>
+            {
+                var houses = await api.GetRawAsync<List<OptionItem>>(
+                    $"api/v1/options/projects/{projectId}/residents/house_no");
+
+                Houses.Clear();
+                // เว็บเดิมเรียงตามรหัสลูกบ้าน (value)
+                foreach (var house in houses.OrderBy(h => h.Value)) Houses.Add(house);
+            });
+        }
+
+        await LoadAsync();
+    }
+
+    private void ShowColumns()
+    {
+        Columns.Clear();
+        foreach (var column in SelectedTab.Columns) Columns.Add(column);
+    }
+
+    [RelayCommand]
+    private Task SelectTabAsync(ReportTab? tab)
+    {
+        if (tab is null || tab == SelectedTab || IsBusy) return Task.CompletedTask;
+
+        ResetFilters();
+        _applied = new ReportQuery();
+        _orderField = _orderType = null;
+        Page = 1;
+        Rows.Clear();
+        SelectedTab = tab;
+        ShowColumns();
+
+        OnPropertyChanged(nameof(ShowPeriodFilters));
+        OnPropertyChanged(nameof(ShowPaymentFilters));
+        OnPropertyChanged(nameof(ShowUsageFilters));
+        OnPropertyChanged(nameof(ShowHouseFilter));
+        OnPropertyChanged(nameof(RequiresResident));
+
+        return LoadAsync();
+    }
+
+    private void ResetFilters()
+    {
+        SelectedHouse = null;
+        Year = null;
+        Month = null;
+        YearStart = null;
+        YearEnd = null;
+        IssuerName = string.Empty;
+        ReceiptNo = string.Empty;
+        ActiveStatus = null;
+        PaymentMethod = null;
+        PaymentStart = null;
+        PaymentEnd = null;
+    }
+
+    private ReportQuery CurrentFilters() => new(
+        SelectedHouse?.Value,
+        Year,
+        Month,
+        YearStart,
+        YearEnd,
+        Trimmed(IssuerName),
+        Trimmed(ReceiptNo),
+        ActiveStatus?.Value,
+        PaymentMethod,
+        PaymentStart is { } start ? DateOnly.FromDateTime(start) : null,
+        PaymentEnd is { } end ? DateOnly.FromDateTime(end) : null);
+
+    private static string? Trimmed(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    [RelayCommand]
+    private Task SearchAsync()
+    {
+        if (IsBusy) return Task.CompletedTask;
+
+        _applied = CurrentFilters();
+        Page = 1;
+        return LoadAsync();
+    }
+
+    /// <summary>ปุ่ม "ล้างข้อมูล"</summary>
+    [RelayCommand]
+    private Task ClearAsync()
+    {
+        ResetFilters();
+        return SearchAsync();
+    }
+
     private async Task LoadAsync()
     {
         if (session.ProjectId is null) return;
 
-        Columns.Clear();
-        foreach (var column in SelectedTab.Columns) Columns.Add(column);
-
-        OnPropertyChanged(nameof(RequiresResident));
-
-        SummaryTotals = null;
-        RequirementMessage = null;
-
-        if (SelectedTab.Source == ReportSource.SummaryByHouse)
-        {
-            await LoadSummaryByHouseAsync();
-            return;
-        }
-
-        if (SelectedTab.Source == ReportSource.SummaryByResident)
-        {
-            await LoadSummaryByResidentAsync();
-            return;
-        }
-
         await RunAsync(async () =>
         {
-            var path = new QueryBuilder($"api/v1/projects/{session.ProjectId}/reports/payments")
-                .Add("type", SelectedTab.Type)
-                .Add("no_limit", true)
-                .Add("year", Year)
-                .Add("month", Month?.Value)
-                .Add("house_no", string.IsNullOrWhiteSpace(HouseNo) ? null : HouseNo.Trim());
-
-            // รายงานแต่ละชนิดคืนรูปร่างต่างกัน จึงรับเป็น JSON ดิบแล้วแปลงตามคอลัมน์
-            var result = await api.GetPagedAsync<JsonElement>(path);
-
+            SummaryTotals = null;
+            RequirementMessage = null;
             Rows.Clear();
-            for (var i = 0; i < result.Items.Count; i++) Rows.Add(ToRow(result.Items[i], i));
+            TotalPages = 0;
+
+            if (RequiresResident && _applied.ResidentId is null)
+            {
+                RequirementMessage = "โปรดเลือกบ้านเลขที่ก่อน";
+            }
+            else
+            {
+                var data = await FetchAsync(SelectedTab, _applied, Page, _orderField, _orderType);
+
+                foreach (var row in data.Rows) Rows.Add(row);
+                SummaryTotals = data.Totals;
+                TotalPages = data.TotalPages;
+            }
         });
 
+        RebuildPageNumbers();
+        OnPropertyChanged(nameof(HasPreviousPage));
+        OnPropertyChanged(nameof(HasNextPage));
         OnPropertyChanged(nameof(IsEmpty));
     }
 
-    /// <summary>
-    /// ค้างชำระแจ้งกรรมการ — หนึ่งแถวต่อหนึ่งบ้าน
-    /// เครื่องแม่รวมยอดมาให้แล้ว ฝั่งนี้แค่กางออกเป็นแถว
-    /// </summary>
-    private async Task LoadSummaryByHouseAsync()
+    private void RebuildPageNumbers()
     {
-        await RunAsync(async () =>
+        const int window = 7;
+
+        PageNumbers.Clear();
+        if (TotalPages <= 0) return;
+
+        var first = Math.Max(1, Page - (window / 2));
+        var last = Math.Min(TotalPages, first + window - 1);
+        first = Math.Max(1, last - window + 1);
+
+        for (var i = first; i <= last; i++) PageNumbers.Add(i);
+    }
+
+    /// <summary>ดึงข้อมูลของแท็บ <paramref name="page"/> เป็น null = ทุกแถว</summary>
+    private async Task<ReportData> FetchAsync(
+        ReportTab tab, ReportQuery filter, int? page, string? orderField, string? orderType)
+    {
+        if (tab.Source == ReportSource.SummaryByResident)
         {
-            var path = new QueryBuilder("api/v1/summary_expenses")
-                .Add("no_limit", true)
-                .Add("year", Year)
-                .Add("month", Month?.Value)
-                .Add("house_no", string.IsNullOrWhiteSpace(HouseNo) ? null : HouseNo.Trim());
+            var resident = await FetchResidentAsync(filter);
+            var rows = new List<ReportRow>();
 
-            var result = await api.GetAsync<SummaryExpensesResponse>(path);
-
-            Rows.Clear();
-
-            for (var i = 0; i < result.ByHouse.Count; i++)
+            foreach (var month in resident.ByYear.SelectMany(y => y.Months))
             {
-                var house = result.ByHouse[i];
-
-                Rows.Add(new ReportRow(new Dictionary<string, string>(StringComparer.Ordinal)
-                {
-                    ["index"] = (i + 1).ToString(CultureInfo.InvariantCulture),
-                    ["house_no"] = house.HouseNo,
-                    ["full_name"] = house.FullName,
-                    ["common_fee"] = ThaiFormat.Money(house.CommonFee),
-                    ["fine"] = ThaiFormat.Money(house.Fine),
-                    ["collection_fee"] = ThaiFormat.Money(house.CollectionFee),
-                    ["total"] = ThaiFormat.Money(house.Total),
-                }));
+                rows.Add(Row(
+                    ("index", (rows.Count + 1).ToString(CultureInfo.InvariantCulture)),
+                    ("month", ThaiMonths.GetAbbr(month.Month)),
+                    ("year", month.Year.ToString(CultureInfo.InvariantCulture)),
+                    ("inv_no", month.InvNo),
+                    ("common_fee", ThaiFormat.Money2(month.CommonFee)),
+                    ("fine", ThaiFormat.Money2(month.Fine)),
+                    ("collection_fee", ThaiFormat.Money2(month.CollectionFee)),
+                    ("total", ThaiFormat.Money2(month.Total))));
             }
 
-            SummaryTotals = result.Total;
-        });
+            return new ReportData(rows, new SummaryExpensesTotalResponse
+            {
+                CommonFee = resident.Total.CommonFee,
+                Fine = resident.Total.Fine,
+                CollectionFee = resident.Total.CollectionFee,
+                Total = resident.Total.Total,
+                PaymentCount = resident.Total.PaymentCount,
+            }, 0);
+        }
 
-        OnPropertyChanged(nameof(IsEmpty));
+        var byHouse = tab.Source == ReportSource.SummaryByHouse;
+
+        var path = new QueryBuilder(byHouse
+                ? "api/v1/summary_expenses"
+                : $"api/v1/projects/{session.ProjectId}/reports/payments")
+            .Add("type", byHouse ? null : tab.Type)
+            .Add("resident_id", filter.ResidentId)
+            .Add("year", filter.Year)
+            .Add("month", filter.Month)
+            .Add("year_start", filter.YearStart)
+            .Add("year_end", filter.YearEnd)
+            .Add("user_full_name", filter.IssuerName)
+            .Add("receipt_no", filter.ReceiptNo)
+            .Add("active", filter.Active)
+            .Add("payment_method_name", filter.MethodName)
+            .Add("payment_start_date", filter.Start)
+            .Add("payment_end_date", filter.End)
+            .Add("order_field", orderField)
+            .Add("order_type", orderType)
+            .Add("no_limit", page is null ? true : null)
+            .Add("page", page)
+            .Add("limit", page is null ? (int?)null : PageSize);
+
+        var offset = ((page ?? 1) - 1) * PageSize;
+
+        if (byHouse)
+        {
+            var envelope = await api.GetRawAsync<ApiResponse<SummaryExpensesResponse>>(path.ToString());
+            var body = envelope.Body ?? new SummaryExpensesResponse();
+
+            var rows = body.ByHouse.Select((house, i) => Row(
+                ("index", (offset + i + 1).ToString(CultureInfo.InvariantCulture)),
+                ("house_no", house.HouseNo),
+                ("full_name", house.FullName),
+                ("common_fee", ThaiFormat.Money2(house.CommonFee)),
+                ("fine", ThaiFormat.Money2(house.Fine)),
+                ("collection_fee", ThaiFormat.Money2(house.CollectionFee)),
+                ("total", ThaiFormat.Money2(house.Total)))).ToList();
+
+            return new ReportData(rows, body.Total, envelope.PageInformation?.TotalPage ?? 0);
+        }
+
+        // รายงานแต่ละชนิดคืนรูปร่างต่างกัน จึงรับเป็น JSON ดิบแล้วแปลงตามคอลัมน์
+        var result = await api.GetPagedAsync<JsonElement>(path.ToString());
+
+        return new ReportData(
+            result.Items.Select((item, i) => ToRow(tab, item, offset + i)).ToList(), null, result.TotalPage);
     }
 
-    /// <summary>
-    /// ค้างชำระแจ้งลูกบ้าน — หนึ่งแถวต่อหนึ่งงวดของบ้านหลังเดียว
-    /// ต้องเลือกบ้านก่อน ระบบเดิมก็บังคับเหมือนกันเพราะเส้นทางนี้รับรหัสบ้านใน URL
-    /// </summary>
-    private async Task LoadSummaryByResidentAsync()
-    {
-        await EnsureResidentsLoadedAsync();
+    private Task<SummaryExpensesByResidentResponse> FetchResidentAsync(ReportQuery filter) =>
+        api.GetAsync<SummaryExpensesByResidentResponse>(ResidentPath(string.Empty, filter));
 
-        if (SelectedResident is null)
+    private static string ResidentPath(string suffix, ReportQuery filter) =>
+        new QueryBuilder($"api/v1/summary_expenses/{filter.ResidentId}{suffix}")
+            .Add("year", filter.Year)
+            .Add("month", filter.Month)
+            .ToString();
+
+    private static ReportRow Row(params (string Key, string Value)[] cells) =>
+        new(cells.ToDictionary(c => c.Key, c => c.Value, StringComparer.Ordinal));
+
+    // ── ส่งออกข้อมูล ─────────────────────────────────────────────────────
+
+    /// <summary>
+    /// "ส่งออกข้อมูล" ของเว็บเดิม: excel, csv หรือ pdf
+    /// ดึงข้อมูลใหม่ทุกแถวตามตัวกรองที่เลือกอยู่ ไม่ใช่เฉพาะหน้าที่แสดง
+    /// </summary>
+    [RelayCommand]
+    private async Task ExportAsync(string format)
+    {
+        if (session.ProjectId is null) return;
+
+        var tab = SelectedTab;
+        var filter = CurrentFilters();
+        var byResident = tab.Source == ReportSource.SummaryByResident;
+
+        if (byResident && filter.ResidentId is null)
         {
-            Rows.Clear();
-            RequirementMessage = "กรุณาเลือกบ้านเลขที่ก่อน จึงจะแสดงรายงานได้";
-            OnPropertyChanged(nameof(IsEmpty));
+            await dialogs.ErrorAsync("โปรดเลือกบ้านเลขที่ก่อน");
             return;
         }
 
-        await RunAsync(async () =>
+        var extension = format == "excel" ? "xlsx" : format;
+        var fileName = tab.Label;
+        byte[]? bytes = null;
+        var empty = false;
+
+        var succeeded = await RunAsync(async () =>
         {
-            var path = new QueryBuilder($"api/v1/summary_expenses/{SelectedResident.Id}")
-                .Add("year", Year)
-                .Add("month", Month?.Value);
-
-            var result = await api.GetAsync<SummaryExpensesByResidentResponse>(path);
-
-            Rows.Clear();
-
-            var index = 1;
-
-            foreach (var year in result.ByYear)
+            if (byResident)
             {
-                foreach (var month in year.Months)
-                {
-                    Rows.Add(new ReportRow(new Dictionary<string, string>(StringComparer.Ordinal)
-                    {
-                        ["index"] = index.ToString(CultureInfo.InvariantCulture),
-                        ["month"] = ThaiMonths.GetAbbr(month.Month),
-                        ["year"] = month.Year.ToString(CultureInfo.InvariantCulture),
-                        ["inv_no"] = month.InvNo,
-                        ["common_fee"] = ThaiFormat.Money(month.CommonFee),
-                        ["fine"] = ThaiFormat.Money(month.Fine),
-                        ["collection_fee"] = ThaiFormat.Money(month.CollectionFee),
-                        ["total"] = ThaiFormat.Money(month.Total),
-                    }));
+                var resident = await FetchResidentAsync(filter);
+                fileName = $"รายงานค้างชำระแจ้งลูกบ้านเลขที่_{FileNamePart(resident.HouseNo)}_{FileNamePart(resident.FullName)}";
 
-                    index++;
+                if (format == "pdf")
+                {
+                    bytes = await api.GetFileAsync(ResidentPath("/pdf", filter));
+                    return;
+                }
+
+                if (resident.ByYear.All(y => y.Months.Count == 0))
+                {
+                    empty = true;
+                    return;
+                }
+
+                if (format == "excel")
+                {
+                    bytes = await api.GetFileAsync(ResidentPath("/xlsx", filter));
+                    return;
                 }
             }
 
-            SummaryTotals = new SummaryExpensesTotalResponse
+            if (tab.Source == ReportSource.SummaryByHouse && format == "pdf")
             {
-                CommonFee = result.Total.CommonFee,
-                Fine = result.Total.Fine,
-                CollectionFee = result.Total.CollectionFee,
-                Total = result.Total.Total,
-                PaymentCount = result.Total.PaymentCount,
+                bytes = await api.GetFileAsync(SummaryPdfPath(filter));
+                return;
+            }
+
+            var data = await FetchAsync(tab, filter, null, null, null);
+
+            if (data.Rows.Count == 0)
+            {
+                empty = true;
+                return;
+            }
+
+            // กรรมการ: ไฟล์ตารางมีแถวสรุปยอดรวมต่อท้ายเหมือนเว็บเดิม
+            var totalRow = tab.Source == ReportSource.SummaryByHouse && data.Totals is { } totals
+                ? new List<string>
+                {
+                    "สรุปยอดรวมค้างชำระ", string.Empty, string.Empty,
+                    ThaiFormat.Money2(totals.CommonFee), ThaiFormat.Money2(totals.Fine),
+                    ThaiFormat.Money2(totals.CollectionFee), ThaiFormat.Money2(totals.Total),
+                }
+                : [];
+
+            bytes = format switch
+            {
+                "csv" => BuildCsv(tab, data.Rows, totalRow),
+                "excel" => await api.PostFileAsync(
+                    "api/v1/reports/xlsx", BuildPrintRequest(tab, filter, data, totalRow, forPdf: false)),
+                _ => await api.PostFileAsync(
+                    "api/v1/reports/pdf", BuildPrintRequest(tab, filter, data, [], forPdf: true)),
             };
         });
 
-        OnPropertyChanged(nameof(IsEmpty));
-    }
+        if (!succeeded) return;
 
-    /// <summary>โหลดรายชื่อบ้านครั้งเดียวตอนเข้าแท็บที่ต้องใช้</summary>
-    private async Task EnsureResidentsLoadedAsync()
-    {
-        if (Residents.Count > 0) return;
-
-        try
+        if (empty)
         {
-            var path = new QueryBuilder($"api/v1/projects/{session.ProjectId}/residents")
-                .Add("no_limit", true);
-
-            var result = await api.GetPagedAsync<ResidentBrief>(path);
-
-            foreach (var resident in result.Items)
-            {
-                Residents.Add(new ResidentOption(
-                    resident.Id, $"{resident.HouseNo} {resident.FullName}".Trim()));
-            }
-        }
-        catch (ApiException ex)
-        {
-            ErrorMessage = ex.Message;
-        }
-    }
-
-    [RelayCommand]
-    private Task SearchAsync() => LoadAsync();
-
-    [RelayCommand]
-    private void SelectTab(ReportTab? tab)
-    {
-        if (tab is not null) SelectedTab = tab;
-    }
-
-    /// <summary>
-    /// บันทึกเป็นไฟล์ CSV ให้เปิดต่อใน Excel ได้
-    /// ใส่ BOM ไว้ด้วย ไม่อย่างนั้น Excel จะอ่านภาษาไทยเป็นตัวอักษรเพี้ยน
-    /// </summary>
-    [RelayCommand]
-    private async Task ExportCsvAsync()
-    {
-        if (Rows.Count == 0)
-        {
-            await dialogs.ErrorAsync("ไม่มีข้อมูลให้บันทึก");
+            await dialogs.ErrorAsync("ไม่มีข้อมูลให้ส่งออก");
             return;
         }
 
+        if (bytes is not null) await SaveFileAsync(bytes, fileName, extension);
+    }
+
+    private async Task SaveFileAsync(byte[] bytes, string fileName, string extension)
+    {
+        var picker = new Microsoft.Win32.SaveFileDialog
+        {
+            FileName = $"{string.Join("_", fileName.Split(Path.GetInvalidFileNameChars()))}.{extension}",
+            DefaultExt = $".{extension}",
+            Filter = $"{extension.ToUpperInvariant()} (*.{extension})|*.{extension}",
+        };
+
+        if (picker.ShowDialog() != true) return;
+
         try
         {
-            var builder = new StringBuilder();
-            builder.AppendLine(string.Join(",", Columns.Select(c => Escape(c.Header))));
-
-            foreach (var row in Rows)
-            {
-                builder.AppendLine(string.Join(",", Columns.Select(c => Escape(row[c.Key]))));
-            }
-
-            var directory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-            var fileName = $"รายงาน-{SelectedTab.Label}-{DateTime.Now:yyyyMMdd-HHmmss}.csv";
-            var target = Path.Combine(directory, fileName);
-
-            await File.WriteAllTextAsync(target, builder.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
-
-            await dialogs.SuccessAsync($"บันทึกไฟล์แล้วที่\n{target}");
+            await File.WriteAllBytesAsync(picker.FileName, bytes);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -493,104 +703,86 @@ public sealed partial class ReportPageViewModel(
         }
     }
 
-    /// <summary>
-    /// พิมพ์ตารางรายงานที่กำลังแสดงอยู่เป็น PDF
-    ///
-    /// ส่งหัวตารางและแถวที่จัดรูปแบบแล้วไปให้เครื่องแม่เป็นผู้วาด
-    /// สิ่งที่พิมพ์ออกมาจึงตรงกับสิ่งที่ผู้ใช้เห็นบนจอเสมอ รวมถึงตัวกรองที่เลือกไว้
-    /// </summary>
-    [RelayCommand]
-    private async Task PrintReportAsync()
+    private static string FileNamePart(string? value)
     {
-        if (Rows.Count == 0)
-        {
-            await dialogs.ErrorAsync("ไม่มีข้อมูลให้พิมพ์");
-            return;
-        }
-
-        await documents.OpenAsync("api/v1/reports/pdf", BuildPrintRequest(), $"{SelectedTab.Label}");
+        var text = (value ?? string.Empty).Trim();
+        foreach (var bad in "\\:*?\"<>|") text = text.Replace(bad.ToString(), string.Empty, StringComparison.Ordinal);
+        text = text.Replace('/', '-');
+        return text.Length == 0 ? "-" : text;
     }
 
-    /// <summary>
-    /// บันทึกเป็นไฟล์ Excel
-    ///
-    /// ต่างจาก CSV ตรงที่ยอดเงินเป็นตัวเลขจริง รวมยอดและเรียงลำดับใน Excel ได้
-    /// ซึ่งเป็นเหตุผลหลักที่ผู้ใช้ขอไฟล์ Excel
-    /// </summary>
-    [RelayCommand]
-    private async Task ExportExcelAsync()
+    /// <summary>CSV ใส่ BOM ไม่อย่างนั้น Excel จะอ่านภาษาไทยเป็นตัวอักษรเพี้ยน</summary>
+    private static byte[] BuildCsv(ReportTab tab, List<ReportRow> rows, List<string> totalRow)
     {
-        if (Rows.Count == 0)
-        {
-            await dialogs.ErrorAsync("ไม่มีข้อมูลให้บันทึก");
-            return;
-        }
+        var lines = new List<string> { string.Join(",", tab.Columns.Select(c => Escape(c.Header))) };
 
-        // แท็บแจ้งลูกบ้านออกไฟล์สองชีต ซึ่งสร้างจากข้อมูลที่ยังแบ่งกลุ่มตามปีอยู่
-        // ตารางแบนที่หน้าจอแสดงไม่มีข้อมูลพอจะสร้างบล็อกรายปีได้ จึงต้องใช้เส้นทางของตัวเอง
-        if (SelectedTab.Source == ReportSource.SummaryByResident && SelectedResident is not null)
-        {
-            var path = new QueryBuilder($"api/v1/summary_expenses/{SelectedResident.Id}/xlsx")
-                .Add("year", Year)
-                .Add("month", Month?.Value);
+        lines.AddRange(rows.Select(row => string.Join(",", tab.Columns.Select(c => Escape(row[c.Key])))));
+        if (totalRow.Count > 0) lines.Add(string.Join(",", totalRow.Select(Escape)));
 
-            await documents.OpenAsync(path, $"{SelectedTab.Label}");
-            return;
-        }
-
-        await documents.OpenAsync("api/v1/reports/xlsx", BuildPrintRequest(), $"{SelectedTab.Label}");
+        return [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(string.Join("\n", lines))];
     }
 
-    private ReportPrintRequest BuildPrintRequest()
+    private static ReportPrintRequest BuildPrintRequest(
+        ReportTab tab, ReportQuery filter, ReportData data, List<string> totalRow, bool forPdf)
     {
         var request = new ReportPrintRequest
         {
-            ReportLabel = SelectedTab.Label,
-            Columns = Columns.Select(c => new ReportPrintColumn
+            ReportLabel = tab.Label,
+            Subtitle = filter.Year is { } year ? $"ประจำปี พ.ศ. {year}" : "ประจำปี พ.ศ. ทั้งหมด",
+            TotalRow = totalRow,
+            Columns = tab.Columns.Select(c => new ReportPrintColumn
             {
                 Header = c.Header,
                 Kind = c.Kind switch
                 {
                     ReportColumnKind.Money => ReportPrintValueKind.Money,
-                    ReportColumnKind.Integer => ReportPrintValueKind.Integer,
+                    ReportColumnKind.Integer or ReportColumnKind.Sequence => ReportPrintValueKind.Integer,
+                    _ when c.Key == "year" => ReportPrintValueKind.Integer,
                     _ => ReportPrintValueKind.Text,
                 },
-                Alignment = c.Kind switch
-                {
-                    // ตัวเลขเงินชิดขวาเหมือนบนหน้าจอ จะได้อ่านเทียบกันได้
-                    ReportColumnKind.Money => ReportPrintAlignment.Right,
-                    ReportColumnKind.Integer => ReportPrintAlignment.Right,
-                    ReportColumnKind.Sequence => ReportPrintAlignment.Center,
-                    _ => ReportPrintAlignment.Left,
-                },
+                // PDF ของเว็บเดิมชิดซ้ายทุกคอลัมน์ ส่วน Excel: ชื่อชิดซ้าย เงินชิดขวา ที่เหลือกึ่งกลาง
+                Alignment = forPdf || IsNameColumn(c) ? ReportPrintAlignment.Left
+                    : c.Kind == ReportColumnKind.Money ? ReportPrintAlignment.Right
+                    : ReportPrintAlignment.Center,
+                ExcelWidth = c.Kind == ReportColumnKind.Sequence ? 8
+                    : IsNameColumn(c) ? 28
+                    : c.Kind == ReportColumnKind.Money ? 18
+                    : c.ExcelWidth,
             }).ToList(),
-            Rows = Rows.Select(row => Columns.Select(c => row[c.Key]).ToList()).ToList(),
+            Rows = data.Rows.Select(row => tab.Columns.Select(c => row[c.Key]).ToList()).ToList(),
         };
 
-        // รายงานสองแท็บที่ดึงจากสรุปค่าใช้จ่ายมียอดรวมมาให้ ต้องแนบไปด้วย
-        if (SummaryTotals is { } totals)
+        if (data.Totals is { } totals)
         {
             request.Summary =
             [
                 new ReportSummaryLine { Label = "ยอดรวมค่าส่วนกลาง", Amount = totals.CommonFee },
                 new ReportSummaryLine { Label = "ยอดรวมค่าเบี้ยปรับ", Amount = totals.Fine },
                 new ReportSummaryLine { Label = "ยอดรวมค่าทวงถาม", Amount = totals.CollectionFee },
-                new ReportSummaryLine
-                {
-                    Label = "ยอดรวมค้างชำระทั้งหมด", Amount = totals.Total, Emphasise = true,
-                },
+                new ReportSummaryLine { Label = "ยอดรวมค้างชำระทั้งหมด", Amount = totals.Total },
             ];
         }
 
         return request;
     }
 
-    /// <summary>สรุปค่าใช้จ่ายของทั้งโครงการเป็น PDF — เส้นทางเดียวกับที่เว็บเดิมใช้</summary>
+    private static bool IsNameColumn(ReportColumn column) =>
+        column.Header.Contains("ชื่อ-นามสกุล", StringComparison.Ordinal)
+        || column.Header.Contains("ผู้ออก", StringComparison.Ordinal)
+        || column.Header.Contains("ผู้ทำรายการ", StringComparison.Ordinal)
+        || column.Key.EndsWith("_name", StringComparison.Ordinal);
+
+    private static string SummaryPdfPath(ReportQuery filter) =>
+        new QueryBuilder("api/v1/summary_expenses/pdf")
+            .Add("resident_id", filter.ResidentId)
+            .Add("year", filter.Year)
+            .Add("month", filter.Month)
+            .ToString();
+
+    /// <summary>สรุปค่าใช้จ่ายของทั้งโครงการเป็น PDF ตามบ้าน ปี และเดือนที่เลือก</summary>
     [RelayCommand]
     private Task PrintSummaryAsync() =>
-        documents.OpenAsync(
-            new QueryBuilder("api/v1/summary_expenses/pdf").Add("year", Year).Add("month", Month?.Value),
-            $"สรุปค่าใช้จ่าย-{Year}");
+        documents.OpenAsync(SummaryPdfPath(CurrentFilters()), "สรุปค่าใช้จ่าย");
 
     private static string Escape(string value)
     {
@@ -604,11 +796,11 @@ public sealed partial class ReportPageViewModel(
         return $"\"{value.Replace("\"", "\"\"", StringComparison.Ordinal)}\"";
     }
 
-    private ReportRow ToRow(JsonElement element, int rowIndex)
+    private static ReportRow ToRow(ReportTab tab, JsonElement element, int rowIndex)
     {
         var cells = new Dictionary<string, string>(StringComparer.Ordinal);
 
-        foreach (var column in SelectedTab.Columns)
+        foreach (var column in tab.Columns)
         {
             if (column.Kind == ReportColumnKind.Sequence)
             {
@@ -622,9 +814,11 @@ public sealed partial class ReportPageViewModel(
                 continue;
             }
 
-            cells[column.Key] = element.TryGetProperty(column.ReadFrom, out var value)
+            var text = element.TryGetProperty(column.ReadFrom, out var value)
                 ? Format(value, column.Kind)
                 : string.Empty;
+
+            cells[column.Key] = text.Length == 0 ? column.EmptyText : text;
         }
 
         return new ReportRow(cells);
@@ -659,17 +853,16 @@ public sealed partial class ReportPageViewModel(
 
     private static string Format(JsonElement value, ReportColumnKind kind) => kind switch
     {
-        ReportColumnKind.Money => value.ValueKind == JsonValueKind.Number
-            ? ThaiFormat.Money(value.GetDecimal())
-            : "-",
+        ReportColumnKind.Money => ThaiFormat.Money2(
+            value.ValueKind == JsonValueKind.Number ? value.GetDecimal() : 0m),
 
         ReportColumnKind.Integer => value.ValueKind == JsonValueKind.Number
             ? ThaiFormat.Integer(value.GetInt32())
-            : "-",
+            : string.Empty,
 
         ReportColumnKind.MonthAbbr => value.ValueKind == JsonValueKind.Number
-            ? AstarLiving.Domain.Billing.ThaiMonths.GetAbbr(value.GetInt32())
-            : "-",
+            ? ThaiMonths.GetAbbr(value.GetInt32())
+            : string.Empty,
 
         // ไม่มีเหตุผลที่ยกเลิก = ใบเสร็จยังใช้งานอยู่
         ReportColumnKind.ReceiptStatus =>
@@ -683,19 +876,13 @@ public sealed partial class ReportPageViewModel(
                 ? stamp.ToString("dd/MM/yy", CultureInfo.InvariantCulture)
                 : "-",
 
-        // วันที่ของเอกสารเก็บเป็น พ.ศ. อยู่แล้ว จึงแสดงปีตามที่เก็บ ห้ามบวก 543 ซ้ำ
-        ReportColumnKind.Date => value.ValueKind == JsonValueKind.String
-            && DateOnly.TryParse(value.GetString(), CultureInfo.InvariantCulture, out var date)
-                ? ThaiFormat.DocumentDate(date)
-                : "-",
-
+        // เว็บเดิมแสดง issue_date ดิบ (YYYY-MM-DD)
         _ => value.ValueKind switch
         {
-            JsonValueKind.String => value.GetString() ?? "-",
-            JsonValueKind.Number => value.ToString(),
+            JsonValueKind.String => value.GetString() ?? string.Empty,
             JsonValueKind.True => "ใช่",
             JsonValueKind.False => "ไม่ใช่",
-            JsonValueKind.Null or JsonValueKind.Undefined => "-",
+            JsonValueKind.Null or JsonValueKind.Undefined => string.Empty,
             _ => value.ToString(),
         },
     };

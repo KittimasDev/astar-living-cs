@@ -38,12 +38,13 @@ public sealed partial class ResidentFormDialogViewModel : DialogViewModel<bool>
         _residentId = resident?.Id;
 
         Mode = mode;
+        _ = LoadProjectsAsync();
 
         if (resident is not null)
         {
             HouseNo = resident.HouseNo;
             FullName = resident.FullName;
-            OwnershipRatio = resident.OwnershipRatio?.ToString("0.##") ?? string.Empty;
+            OwnershipRatio = resident.OwnershipRatio?.ToString("0.############################", System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
             Phone = resident.Phone ?? string.Empty;
             Email = resident.Email ?? string.Empty;
             Address = resident.Address ?? string.Empty;
@@ -51,6 +52,31 @@ public sealed partial class ResidentFormDialogViewModel : DialogViewModel<bool>
     }
 
     public FormMode Mode { get; }
+
+    /// <summary>ตัวเลือกโครงการ มีเฉพาะโครงการของผู้ใช้ เหมือนเว็บเดิม</summary>
+    [ObservableProperty]
+    private IReadOnlyList<OptionItem> _projects = [];
+
+    [ObservableProperty]
+    private OptionItem? _selectedProject;
+
+    [ObservableProperty]
+    private string? _projectError;
+
+    partial void OnSelectedProjectChanged(OptionItem? value) => ProjectError = null;
+
+    private async Task LoadProjectsAsync()
+    {
+        try
+        {
+            Projects = await _api.GetRawAsync<List<OptionItem>>($"api/v1/options/projects/{_projectId}");
+            SelectedProject = Projects.FirstOrDefault(p => p.Value == _projectId);
+        }
+        catch (ApiException ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+    }
 
     public override double DialogWidth => 720;
 
@@ -113,7 +139,7 @@ public sealed partial class ResidentFormDialogViewModel : DialogViewModel<bool>
             {
                 await _api.PostAsync<ResidentResponse>("api/v1/residents", new CreateResidentRequest
                 {
-                    ProjectId = _projectId,
+                    ProjectId = SelectedProject!.Value,
                     HouseNo = HouseNo.Trim(),
                     FullName = FullName.Trim(),
                     OwnershipRatio = ratio,
@@ -127,13 +153,13 @@ public sealed partial class ResidentFormDialogViewModel : DialogViewModel<bool>
             {
                 await _api.PatchAsync<ResidentResponse>($"api/v1/residents/{_residentId}", new UpdateResidentRequest
                 {
-                    ProjectId = _projectId,
+                    ProjectId = SelectedProject!.Value,
                     HouseNo = HouseNo.Trim(),
                     FullName = FullName.Trim(),
                     OwnershipRatio = ratio,
-                    Phone = Clean(Phone),
-                    Email = Clean(Email),
-                    Address = Clean(Address),
+                    Phone = Phone.Trim(),
+                    Email = Email.Trim(),
+                    Address = Address.Trim(),
                 });
             }
         });
@@ -163,6 +189,7 @@ public sealed partial class ResidentFormDialogViewModel : DialogViewModel<bool>
         HouseNoError = null;
         FullNameError = null;
         OwnershipRatioError = null;
+        ProjectError = SelectedProject is null ? "กรุณาเลือกโครงการ" : null;
 
         if (string.IsNullOrWhiteSpace(HouseNo)) HouseNoError = "กรุณากรอกบ้านเลขที่";
         if (string.IsNullOrWhiteSpace(FullName)) FullNameError = "กรุณากรอกชื่อ - นามสกุล";
@@ -176,7 +203,7 @@ public sealed partial class ResidentFormDialogViewModel : DialogViewModel<bool>
             OwnershipRatioError = "อัตราส่วนกรรมสิทธิ์ต้องเป็นตัวเลข";
         }
 
-        return HouseNoError is null && FullNameError is null && OwnershipRatioError is null;
+        return ProjectError is null && HouseNoError is null && FullNameError is null && OwnershipRatioError is null;
     }
 
     /// <summary>

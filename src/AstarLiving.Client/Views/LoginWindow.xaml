@@ -26,6 +26,14 @@
                    RenderOptions.BitmapScalingMode="HighQuality" />
         </Border>
 
+        <!-- ข้อความแจ้งหลังออกจากระบบ แสดงกลางด้านบนแล้วหายไปเอง -->
+        <Border x:Name="NoticeBar" Grid.ColumnSpan="2" Panel.ZIndex="1" Visibility="Collapsed"
+                HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,0"
+                Background="{StaticResource SurfaceBrush}" BorderThickness="1" CornerRadius="8"
+                Padding="16,10,16,10">
+            <TextBlock x:Name="NoticeText" />
+        </Border>
+
         <!-- ฟอร์มฝั่งขวา -->
         <Grid Grid.Column="1">
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -68,11 +76,36 @@
                                        Foreground="{StaticResource DangerBrush}" />
                         </StackPanel>
 
-                        <PasswordBox x:Name="PasswordBox"
-                                     Style="{StaticResource PillPasswordBox}"
-                                     b:Placeholder.Text="กรอกรหัสผ่าน"
-                                     b:PasswordBoxBinder.Attach="True"
-                                     b:PasswordBoxBinder.SecurePassword="{Binding Password, Mode=TwoWay}" />
+                        <Grid>
+                            <PasswordBox x:Name="PasswordBox"
+                                         Style="{StaticResource PillPasswordBox}"
+                                         b:Placeholder.Text="กรอกรหัสผ่าน"
+                                         b:PasswordBoxBinder.Attach="True"
+                                         b:PasswordBoxBinder.SecurePassword="{Binding Password, Mode=TwoWay}" />
+                            <TextBox x:Name="RevealBox" Style="{StaticResource PillTextBox}" Visibility="Collapsed"
+                                     TextChanged="OnRevealChanged" />
+
+                            <!-- ปุ่มดูรหัสผ่าน เว็บเดิมมีไอคอนรูปตาท้ายช่อง -->
+                            <ToggleButton x:Name="RevealToggle" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                          Margin="0,0,14,0" Cursor="Hand" Focusable="False" ToolTip="แสดงรหัสผ่าน"
+                                          Click="OnRevealClick">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Grid Background="Transparent" Width="22" Height="18">
+                                            <Path Stroke="{StaticResource TextSecondaryBrush}" StrokeThickness="1.3" Stretch="None"
+                                                  Data="M2,9 C6,2 16,2 20,9 C16,16 6,16 2,9 Z M11,6 A3,3 0 1 1 10.99,6 Z" />
+                                            <Path x:Name="Slash" Stroke="{StaticResource TextSecondaryBrush}" StrokeThickness="1.3"
+                                                  Data="M4,16 L18,2" />
+                                        </Grid>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter TargetName="Slash" Property="Visibility" Value="Collapsed" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                        </Grid>
 
                         <TextBlock Style="{StaticResource FieldErrorText}"
                                    Text="{Binding PasswordError}"

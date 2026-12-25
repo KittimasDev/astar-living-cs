@@ -15,7 +15,9 @@ public sealed partial class ReceiptItemRow(SelectableItem item) : ObservableObje
     public SelectableItem Item { get; } = item;
 
     [ObservableProperty]
-    private bool _isSelected = true;
+    private bool _isSelected;
+
+    public bool IsPaid => Item.Status == NoticeStatus.PAID;
 
     public string Name => Item.Name;
 
@@ -40,7 +42,7 @@ public sealed partial class ReceiptInvoiceRow : ObservableObject
             {
                 if (e.PropertyName != nameof(ReceiptItemRow.IsSelected)) return;
 
-                OnPropertyChanged(nameof(SelectedTotalText));
+                OnPropertyChanged(string.Empty);
                 SelectionChanged?.Invoke(this, EventArgs.Empty);
             };
         }
@@ -54,17 +56,67 @@ public sealed partial class ReceiptInvoiceRow : ObservableObject
 
     public int PaymentId => Invoice.PaymentId;
 
-    public string PeriodText => Invoice.MonthTh;
+    public int Year => Invoice.Year;
 
-    public string InvoiceNo => Invoice.InvoiceNo ?? "-";
+    /// <summary>ชื่อเดือนแบบไม่มีปีต่อท้าย ตรงกับคอลัมน์ "เดือน" ของเว็บเดิม</summary>
+    public string MonthText => System.Text.RegularExpressions.Regex.Replace(Invoice.MonthTh, @"\s*\d+$", string.Empty);
 
-    public string TotalText => ThaiFormat.Money(Invoice.Total);
-
-    public decimal SelectedTotal => Items.Where(i => i.IsSelected).Sum(i => i.Amount);
-
-    public string SelectedTotalText => ThaiFormat.Money(SelectedTotal);
+    public string InvoiceNo => Invoice.InvoiceNo ?? PaymentId.ToString();
 
     public bool HasSelection => Items.Any(i => i.IsSelected);
+
+    private ReceiptItemRow? Of(ReceiptItemType type) => Items.FirstOrDefault(i => i.Item.Key == type.ToString());
+
+    private static bool Selectable(ReceiptItemRow? item) => item is { IsPaid: false };
+
+    public bool CanSelectFine => Selectable(Of(ReceiptItemType.FINE));
+
+    public bool CanSelectCollection => Selectable(Of(ReceiptItemType.COLLECTION));
+
+    /// <summary>
+    /// ค่าส่วนกลางติ๊กได้เมื่อติ๊กค่าปรับและค่าทวงถามของงวดนั้นแล้วเท่านั้น (กติกาของเว็บเดิม)
+    /// รายการที่ชำระไปแล้วติ๊กซ้ำไม่ได้ จึงถือว่าผ่านเงื่อนไข
+    /// </summary>
+    public bool CanSelectMaintenance =>
+        Selectable(Of(ReceiptItemType.MAINTENANCE))
+        && Settled(Of(ReceiptItemType.FINE))
+        && Settled(Of(ReceiptItemType.COLLECTION));
+
+    private static bool Settled(ReceiptItemRow? item) => item is null || item.IsPaid || item.IsSelected;
+
+    public bool FineSelected
+    {
+        get => Of(ReceiptItemType.FINE)?.IsSelected ?? false;
+        set => Set(ReceiptItemType.FINE, value);
+    }
+
+    public bool CollectionSelected
+    {
+        get => Of(ReceiptItemType.COLLECTION)?.IsSelected ?? false;
+        set => Set(ReceiptItemType.COLLECTION, value);
+    }
+
+    public bool MaintenanceSelected
+    {
+        get => Of(ReceiptItemType.MAINTENANCE)?.IsSelected ?? false;
+        set => Set(ReceiptItemType.MAINTENANCE, value);
+    }
+
+    public bool CanSelectAny => Items.Any(i => !i.IsPaid);
+
+    public bool AllSelected
+    {
+        get => CanSelectAny && Items.Where(i => !i.IsPaid).All(i => i.IsSelected);
+        set
+        {
+            foreach (var item in Items.Where(i => !i.IsPaid)) item.IsSelected = value;
+        }
+    }
+
+    private void Set(ReceiptItemType type, bool value)
+    {
+        if (Of(type) is { IsPaid: false } item) item.IsSelected = value;
+    }
 
     /// <summary>แปลงเป็นรูปแบบที่ API ต้องการ โดยส่งไปครบทุกรายการพร้อมธงว่าเลือกหรือไม่</summary>
     public ReceiptPaymentSelection ToSelection() => new()
@@ -83,9 +135,8 @@ public sealed partial class ReceiptInvoiceRow : ObservableObject
 /// ขั้นตอนการออกใบเสร็จค่าส่วนกลาง — พอร์ตจากลำดับหน้าจอของ ReceiptContent.tsx
 ///
 /// 1. เลือกบ้าน
-/// 2. เลือกงวดและรายการย่อยที่จะรับชำระ
-/// 3. ดูสรุปยอด (ฝั่งเซิร์ฟเวอร์เป็นผู้คำนวณ รวมส่วนลดรายปี)
-/// 4. เลือกวิธีชำระเงินแล้วยืนยัน
+/// 2. เลือกใบแจ้งหนี้และรายการที่จะรับชำระ
+/// 3. ดูสรุปยอด (ฝั่งเซิร์ฟเวอร์เป็นผู้คำนวณ รวมส่วนลดรายปี) พร้อมเลือกวิธีชำระเงินแล้วยืนยัน
 /// </summary>
 public sealed partial class ReceiptWizardDialogViewModel : DialogViewModel<bool>
 {
@@ -107,11 +158,14 @@ public sealed partial class ReceiptWizardDialogViewModel : DialogViewModel<bool>
         }
     }
 
-    public override double DialogWidth => 880;
+    public override double DialogWidth => Step switch { 1 => 520, 2 => 960, _ => 800 };
 
     public int? PreselectedResidentId { get; }
 
-    /// <summary>ขั้นที่กำลังแสดง 1 ถึง 4</summary>
+    /// <summary>ช่องชำระล่วงหน้ามีเฉพาะทางหน้าใบเสร็จ หน้ารายการค้างชำระของเว็บเดิมไม่มี</summary>
+    public bool ShowAdvanceOption => PreselectedResidentId is null;
+
+    /// <summary>ขั้นที่กำลังแสดง 1 ถึง 3</summary>
     [ObservableProperty]
     private int _step = 1;
 
@@ -121,14 +175,11 @@ public sealed partial class ReceiptWizardDialogViewModel : DialogViewModel<bool>
 
     public bool IsStep3 => Step == 3;
 
-    public bool IsStep4 => Step == 4;
-
     public string Title => Step switch
     {
-        1 => "เลือกบ้านที่ต้องการออกใบเสร็จ",
-        2 => "เลือกงวดที่รับชำระ",
-        3 => "สรุปยอดที่ต้องชำระ",
-        _ => "วิธีการชำระเงิน",
+        1 => "เลือกลูกบ้าน",
+        2 => "เลือกใบแจ้งหนี้",
+        _ => UseDiscount ? "ใบเสร็จการชำระเงินล่วงหน้า" : "ใบเสร็จการชำระเงิน",
     };
 
     partial void OnStepChanged(int value)
@@ -136,8 +187,9 @@ public sealed partial class ReceiptWizardDialogViewModel : DialogViewModel<bool>
         OnPropertyChanged(nameof(IsStep1));
         OnPropertyChanged(nameof(IsStep2));
         OnPropertyChanged(nameof(IsStep3));
-        OnPropertyChanged(nameof(IsStep4));
         OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(DialogWidth));
+        NextCommand.NotifyCanExecuteChanged();
     }
 
     // ── ขั้นที่ 1: เลือกบ้าน ─────────────────────────────────────────────────
@@ -149,6 +201,8 @@ public sealed partial class ReceiptWizardDialogViewModel : DialogViewModel<bool>
 
     [ObservableProperty]
     private string _residentSearch = string.Empty;
+
+    partial void OnSelectedResidentChanged(ResidentBrief? value) => NextCommand.NotifyCanExecuteChanged();
 
     partial void OnResidentSearchChanged(string value) => ApplyResidentFilter();
 
@@ -173,23 +227,49 @@ public sealed partial class ReceiptWizardDialogViewModel : DialogViewModel<bool>
         foreach (var r in filtered) Residents.Add(r);
     }
 
-    // ── ขั้นที่ 2: เลือกงวด ─────────────────────────────────────────────────
+    // ── ขั้นที่ 2: เลือกใบแจ้งหนี้ ────────────────────────────────────────────
 
     public ObservableCollection<ReceiptInvoiceRow> Invoices { get; } = [];
 
     [ObservableProperty]
-    private string _residentLabel = string.Empty;
+    private string _residentName = string.Empty;
 
-    /// <summary>true = บ้านหลังนี้เข้าเงื่อนไขส่วนลดรายปี ผู้ใช้เลือกใช้หรือไม่ใช้ได้</summary>
     [ObservableProperty]
-    private bool _discountAvailable;
+    private string _residentHouse = string.Empty;
 
+    /// <summary>ช่อง "ชำระเงินล่วงหน้า 12 เดือน" ส่งเป็น have_discount เหมือนเว็บเดิม</summary>
     [ObservableProperty]
     private bool _useDiscount;
 
-    public decimal SelectedTotal => Invoices.Sum(i => i.SelectedTotal);
+    public bool IsNotJanuary => ThaiFormat.NowBangkok.Month != 1;
 
-    public string SelectedTotalText => ThaiFormat.Money(SelectedTotal);
+    public bool HasNoInvoices => Invoices.Count == 0;
+
+    public bool AllInvoicesSelected
+    {
+        get => Invoices.Any(i => i.CanSelectAny) && Invoices.Where(i => i.CanSelectAny).All(i => i.AllSelected);
+        set { foreach (var i in Invoices) i.AllSelected = value; }
+    }
+
+    public bool AllFineSelected
+    {
+        get => Invoices.Any(i => i.CanSelectFine) && Invoices.Where(i => i.CanSelectFine).All(i => i.FineSelected);
+        set { foreach (var i in Invoices) i.FineSelected = value; }
+    }
+
+    public bool AllCollectionSelected
+    {
+        get => Invoices.Any(i => i.CanSelectCollection) && Invoices.Where(i => i.CanSelectCollection).All(i => i.CollectionSelected);
+        set { foreach (var i in Invoices) i.CollectionSelected = value; }
+    }
+
+    private void OnSelectionChanged()
+    {
+        OnPropertyChanged(nameof(AllInvoicesSelected));
+        OnPropertyChanged(nameof(AllFineSelected));
+        OnPropertyChanged(nameof(AllCollectionSelected));
+        NextCommand.NotifyCanExecuteChanged();
+    }
 
     // ── ขั้นที่ 3: สรุปยอด ──────────────────────────────────────────────────
 
@@ -215,7 +295,7 @@ public sealed partial class ReceiptWizardDialogViewModel : DialogViewModel<bool>
     private PaymentMethodResponse? _selectedMethod;
 
     [ObservableProperty]
-    private string _bankName = string.Empty;
+    private string? _bankName;
 
     [ObservableProperty]
     private string _chequeNo = string.Empty;
@@ -224,7 +304,28 @@ public sealed partial class ReceiptWizardDialogViewModel : DialogViewModel<bool>
     private string _note = string.Empty;
 
     [ObservableProperty]
-    private DateTime _issueDate = ThaiFormat.NowBangkok.Date;
+    private DateTime? _issueDate = ThaiFormat.NowBangkok.Date;
+
+    /// <summary>รายชื่อธนาคารชุดเดียวกับที่เว็บเดิมให้เลือก รายการของเช็คไม่มีธนาคารอาคารสงเคราะห์</summary>
+    private static readonly string[] TransferBanks =
+    [
+        "ธนาคารกสิกรไทย (Kasikornbank / KBank)",
+        "ธนาคารไทยพาณิชย์ (Siam Commercial Bank / SCB)",
+        "ธนาคารกรุงไทย (Krungthai Bank)",
+        "ธนาคารกรุงเทพ (Bangkok Bank)",
+        "ธนาคารกรุงศรีอยุธยา (Bank of Ayudhya / Krungsri)",
+        "ธนาคารทหารไทยธนชาต (TTB / TMBThanachart Bank)",
+        "ธนาคารออมสิน (Government Savings Bank)",
+        "ธนาคารเพื่อการเกษตรและสหกรณ์การเกษตร (BAAC)",
+        "ธนาคารยูโอบี (UOB)",
+        "ธนาคารซีไอเอ็มบีไทย (CIMB Thai Bank)",
+        "ธนาคารอิสลามแห่งประเทศไทย",
+        "ธนาคารอาคารสงเคราะห์",
+    ];
+
+    private static readonly string[] ChequeBanks = TransferBanks[..^1];
+
+    public IReadOnlyList<string> Banks => NeedsChequeNo ? ChequeBanks : TransferBanks;
 
     public bool NeedsBankName => SelectedMethod?.Code is "TRANSFER" or "CHEQUE";
 
@@ -234,7 +335,15 @@ public sealed partial class ReceiptWizardDialogViewModel : DialogViewModel<bool>
     {
         OnPropertyChanged(nameof(NeedsBankName));
         OnPropertyChanged(nameof(NeedsChequeNo));
+        OnPropertyChanged(nameof(Banks));
+
+        // เงินสดตั้งเป็นวันนี้ วิธีอื่นผู้ใช้ต้องเลือกวันเอง
+        IssueDate = value?.Code == "CASH" ? ThaiFormat.NowBangkok.Date : null;
+        NextCommand.NotifyCanExecuteChanged();
     }
+
+    /// <summary>ไฟล์ของใบเสร็จที่เพิ่งออก หน้าเรียกใช้เปิดให้พิมพ์ต่อ</summary>
+    public ReceiptResponse? Result { get; private set; }
 
     // ── การโหลดข้อมูลของแต่ละขั้น ────────────────────────────────────────────
 
@@ -263,60 +372,45 @@ public sealed partial class ReceiptWizardDialogViewModel : DialogViewModel<bool>
     {
         var data = await _api.GetAsync<SelectableInvoicesResponse>($"api/v1/receipts/residents/{residentId}");
 
-        ResidentLabel = data.Resident is null
-            ? string.Empty
-            : $"บ้านเลขที่ {data.Resident.HouseNo} · {data.Resident.Name}";
-
-        DiscountAvailable = data.HaveDiscount;
+        ResidentName = data.Resident?.Name ?? string.Empty;
+        ResidentHouse = data.Resident is null ? string.Empty : $"บ้านเลขที่ {data.Resident.HouseNo}";
         UseDiscount = false;
 
         Invoices.Clear();
         foreach (var invoice in data.Invoices)
         {
             var row = new ReceiptInvoiceRow(invoice);
-            row.SelectionChanged += (_, _) =>
-            {
-                OnPropertyChanged(nameof(SelectedTotal));
-                OnPropertyChanged(nameof(SelectedTotalText));
-            };
+            row.SelectionChanged += (_, _) => OnSelectionChanged();
             Invoices.Add(row);
         }
 
-        OnPropertyChanged(nameof(SelectedTotal));
-        OnPropertyChanged(nameof(SelectedTotalText));
-
+        OnPropertyChanged(nameof(HasNoInvoices));
         Step = 2;
+        OnSelectionChanged();
     }
 
     // ── คำสั่งของปุ่ม ───────────────────────────────────────────────────────
 
-    [RelayCommand]
+    private bool CanNext() => Step switch
+    {
+        1 => SelectedResident is not null,
+        2 => Invoices.Any(i => i.HasSelection),
+        _ => SelectedMethod is not null,
+    };
+
+    [RelayCommand(CanExecute = nameof(CanNext))]
     private async Task NextAsync()
     {
+        ClearError();
+
         switch (Step)
         {
             case 1:
-                if (SelectedResident is null)
-                {
-                    ErrorMessage = "กรุณาเลือกบ้านก่อน";
-                    return;
-                }
-
-                await RunAsync(() => LoadInvoicesAsync(SelectedResident.Id));
+                await RunAsync(() => LoadInvoicesAsync(SelectedResident!.Id));
                 return;
 
             case 2:
-                if (!Invoices.Any(i => i.HasSelection))
-                {
-                    ErrorMessage = "กรุณาเลือกอย่างน้อยหนึ่งรายการ";
-                    return;
-                }
-
                 await RunAsync(LoadSummaryAsync);
-                return;
-
-            case 3:
-                await RunAsync(LoadPaymentMethodsAsync);
                 return;
 
             default:
@@ -324,6 +418,9 @@ public sealed partial class ReceiptWizardDialogViewModel : DialogViewModel<bool>
                 return;
         }
     }
+
+    private List<ReceiptPaymentSelection> Selections() =>
+        Invoices.Where(i => i.HasSelection).Select(i => i.ToSelection()).ToList();
 
     private async Task LoadSummaryAsync()
     {
@@ -334,23 +431,18 @@ public sealed partial class ReceiptWizardDialogViewModel : DialogViewModel<bool>
             new CalculateReceiptPreviewRequest
             {
                 HaveDiscount = UseDiscount,
-                Payments = Invoices.Select(i => i.ToSelection()).ToList(),
+                Payments = Selections(),
             });
 
         SummaryItems.Clear();
         foreach (var item in preview.Summary?.Items ?? []) SummaryItems.Add(item);
 
         SummaryHasDiscount = preview.Summary?.HaveDiscount ?? false;
-        SummaryDiscountText = ThaiFormat.Money(preview.Summary?.Discount ?? 0m);
+        SummaryDiscountText = ThaiFormat.Money2(preview.Summary?.Discount ?? 0m);
         _summaryTotal = preview.Summary?.TotalAmount ?? 0m;
         _summaryDiscount = preview.Summary?.Discount ?? 0m;
-        SummaryTotalText = ThaiFormat.Money(_summaryTotal);
+        SummaryTotalText = ThaiFormat.Money2(_summaryTotal);
 
-        Step = 3;
-    }
-
-    private async Task LoadPaymentMethodsAsync()
-    {
         if (PaymentMethods.Count == 0)
         {
             var path = new QueryBuilder("api/v1/payment_method").Add("no_limit", true).Add("active", true);
@@ -358,10 +450,11 @@ public sealed partial class ReceiptWizardDialogViewModel : DialogViewModel<bool>
 
             foreach (var method in methods.Items) PaymentMethods.Add(method);
 
-            SelectedMethod = PaymentMethods.FirstOrDefault();
+            // เว็บเดิมตั้งต้นให้เป็นเงินสด
+            SelectedMethod = PaymentMethods.FirstOrDefault(m => m.Code == "CASH");
         }
 
-        Step = 4;
+        Step = 3;
     }
 
     private async Task SubmitAsync()
@@ -372,9 +465,15 @@ public sealed partial class ReceiptWizardDialogViewModel : DialogViewModel<bool>
             return;
         }
 
+        if (_summaryTotal <= 0m)
+        {
+            ErrorMessage = "จำนวนเงินต้องมากกว่า 0";
+            return;
+        }
+
         if (NeedsBankName && string.IsNullOrWhiteSpace(BankName))
         {
-            ErrorMessage = "กรุณากรอกชื่อธนาคาร";
+            ErrorMessage = "กรุณาเลือกธนาคาร";
             return;
         }
 
@@ -384,25 +483,37 @@ public sealed partial class ReceiptWizardDialogViewModel : DialogViewModel<bool>
             return;
         }
 
+        if (IssueDate is not { } issueDate)
+        {
+            ErrorMessage = "กรุณาเลือกวันที่ชำระเงิน";
+            return;
+        }
+
+        if (issueDate.Date > ThaiFormat.NowBangkok.Date)
+        {
+            ErrorMessage = "วันที่ชำระเงินต้องไม่เกินวันนี้";
+            return;
+        }
+
         var ok = await RunAsync(async () =>
         {
-            await _api.PostAsync<ReceiptResponse>("api/v1/receipts", new CreateReceiptRequest
+            Result = await _api.PostAsync<ReceiptResponse>("api/v1/receipts", new CreateReceiptRequest
             {
                 ProjectId = _projectId,
-                IssueDate = DateOnly.FromDateTime(IssueDate),
+                IssueDate = DateOnly.FromDateTime(issueDate),
                 ResidentId = CurrentResidentId(),
 
                 // คอลัมน์ payment_ids ของระบบเดิมเก็บชื่อเดือนภาษาอังกฤษ ไม่ใช่รหัสงวด
                 Months = Invoices.Where(i => i.HasSelection).Select(i => i.Invoice.MonthEn).ToList(),
                 TotalAmount = _summaryTotal,
                 PaymentMethodId = SelectedMethod.Id,
-                BankName = string.IsNullOrWhiteSpace(BankName) ? null : BankName.Trim(),
-                ChequeNo = string.IsNullOrWhiteSpace(ChequeNo) ? null : ChequeNo.Trim(),
+                BankName = NeedsBankName ? BankName : null,
+                ChequeNo = NeedsChequeNo ? ChequeNo.Trim() : null,
                 Note = string.IsNullOrWhiteSpace(Note) ? null : Note.Trim(),
                 HaveDiscount = UseDiscount,
                 // หน้าเว็บส่งจำนวนเงินส่วนลดในช่องนี้ และใบพิมพ์อ่านกลับมาแสดง
                 DiscountRate = UseDiscount ? _summaryDiscount : null,
-                Payments = Invoices.Select(i => i.ToSelection()).ToList(),
+                Payments = Selections(),
             });
         });
 
@@ -414,16 +525,11 @@ public sealed partial class ReceiptWizardDialogViewModel : DialogViewModel<bool>
     {
         ClearError();
 
-        // บ้านที่ถูกเลือกมาจากหน้าก่อนแล้ว ย้อนกลับไปขั้นเลือกบ้านไม่ได้
+        // บ้านที่ถูกเลือกมาจากหน้าก่อนแล้ว ย้อนกลับไปขั้นเลือกบ้านไม่ได้ จึงปิดหน้าต่าง
         var minimum = PreselectedResidentId is null ? 1 : 2;
 
         if (Step > minimum) Step--;
-    }
-
-    [RelayCommand]
-    private async Task CancelAsync()
-    {
-        if (await _dialogs.ConfirmExitAsync()) Close(false);
+        else Close(false);
     }
 
     private int CurrentResidentId() => PreselectedResidentId ?? SelectedResident!.Id;

@@ -33,9 +33,23 @@ public sealed partial class ProjectSettingsPageViewModel(ApiClient api, AuthSess
     [RelayCommand]
     private Task ViewAsync(ProjectResponse? row) => OpenAsync(FormMode.View, row);
 
+    /// <summary>ทุกโครงการ ใช้ตรวจชื่อซ้ำ โหลดไม่ได้ก็ตรวจเท่าที่เห็นบนหน้า</summary>
+    private async Task<IReadOnlyList<ProjectResponse>> LoadAllAsync()
+    {
+        try
+        {
+            var path = new QueryBuilder("api/v1/project").Add("no_limit", true);
+            return (await Api.GetPagedAsync<ProjectResponse>(path)).Items;
+        }
+        catch (ApiException)
+        {
+            return Items.ToList();
+        }
+    }
+
     private async Task OpenAsync(FormMode mode, ProjectResponse? row)
     {
-        var dialog = new ProjectFormDialogViewModel(Api, Dialogs, mode, row);
+        var dialog = new ProjectFormDialogViewModel(Api, Dialogs, mode, row, await LoadAllAsync());
         if (!await Dialogs.ShowAsync(dialog)) return;
 
         await Dialogs.SuccessAsync(mode == FormMode.Edit ? "แก้ไขโครงการสำเร็จ" : "เพิ่มโครงการสำเร็จ");
@@ -90,9 +104,23 @@ public sealed partial class PaymentMethodSettingsPageViewModel(ApiClient api, Au
         }
     }
 
+    /// <summary>ทุกรายการ ใช้ตรวจชื่อซ้ำ โหลดไม่ได้ก็ตรวจเท่าที่เห็นบนหน้า</summary>
+    private async Task<IReadOnlyList<PaymentMethodResponse>> LoadAllAsync()
+    {
+        try
+        {
+            var path = new QueryBuilder("api/v1/payment_method").Add("no_limit", true);
+            return (await Api.GetPagedAsync<PaymentMethodResponse>(path)).Items;
+        }
+        catch (ApiException)
+        {
+            return Items.ToList();
+        }
+    }
+
     private async Task OpenAsync(FormMode mode, PaymentMethodResponse? row)
     {
-        var dialog = new PaymentMethodFormDialogViewModel(Api, Dialogs, mode, row);
+        var dialog = new PaymentMethodFormDialogViewModel(Api, Dialogs, mode, row, await LoadAllAsync());
         if (!await Dialogs.ShowAsync(dialog)) return;
 
         await Dialogs.SuccessAsync(mode == FormMode.Edit ? "แก้ไขวิธีการชำระเงินสำเร็จ" : "เพิ่มวิธีการชำระเงินสำเร็จ");
@@ -139,7 +167,31 @@ public sealed partial class RateSettingsPageViewModel(ApiClient api, AuthSession
             return;
         }
 
-        var dialog = new RateFormDialogViewModel(Api, Dialogs, mode, ProjectId.Value, row);
+        IReadOnlyList<ProjectOption> projects = [];
+
+        // บัญชี Astar เลือกได้ทุกโครงการและเริ่มจากช่องว่าง คนอื่นได้โครงการตัวเองเลย
+        var isSuperAdmin = Session.Role == AppMenu.SuperAdmin;
+
+        if (!await RunAsync(async () =>
+        {
+            if (isSuperAdmin)
+            {
+                var path = new QueryBuilder("api/v1/project").Add("no_limit", true);
+                var result = await Api.GetPagedAsync<ProjectResponse>(path);
+                projects = result.Items.Select(p => new ProjectOption(p.Id, p.Name)).ToList();
+            }
+            else
+            {
+                var options = await Api.GetRawAsync<List<OptionItem>>($"api/v1/options/projects/{ProjectId}");
+                projects = options.Select(o => new ProjectOption(o.Value, o.Label)).ToList();
+            }
+        }))
+        {
+            return;
+        }
+
+        var preselected = mode == FormMode.Create && isSuperAdmin ? null : ProjectId;
+        var dialog = new RateFormDialogViewModel(Api, Dialogs, mode, projects, preselected, row);
         if (!await Dialogs.ShowAsync(dialog)) return;
 
         await Dialogs.SuccessAsync(mode == FormMode.Edit ? "แก้ไขอัตราค่าบริการสำเร็จ" : "เพิ่มอัตราค่าบริการสำเร็จ");
@@ -193,7 +245,7 @@ public sealed partial class NoticeTemplateSettingsPageViewModel(ApiClient api, A
         var dialog = new NoticeTemplateFormDialogViewModel(Api, Dialogs, mode, ProjectId.Value, template);
         if (!await Dialogs.ShowAsync(dialog)) return;
 
-        await Dialogs.SuccessAsync(mode == FormMode.Edit ? "แก้ไขเทมเพลตสำเร็จ" : "เพิ่มเทมเพลตสำเร็จ");
+        await Dialogs.SuccessAsync(mode == FormMode.Edit ? "แก้ไขเทมเพลตค่าทวงถามสำเร็จ" : "เพิ่มเทมเพลตค่าทวงถามสำเร็จ");
         await LoadAsync();
     }
 }
@@ -299,10 +351,22 @@ public sealed partial class UserSettingsPageViewModel(ApiClient api, AuthSession
     private async Task OpenAsync(FormMode mode, UserResponse? row)
     {
         var projects = await LoadProjectsAsync();
-        var dialog = new UserFormDialogViewModel(Api, Dialogs, mode, AssignableRoles, projects, ProjectId, row);
+        IReadOnlyList<UserResponse> existing = Items.ToList();
+
+        if (mode != FormMode.View)
+        {
+            await RunAsync(async () =>
+            {
+                var path = new QueryBuilder("api/v1/user").Add("no_limit", true);
+                existing = (await Api.GetPagedAsync<UserResponse>(path)).Items;
+            });
+        }
+
+        var dialog = new UserFormDialogViewModel(
+            Api, Dialogs, mode, AssignableRoles, projects, ProjectId, row, existing);
         if (!await Dialogs.ShowAsync(dialog)) return;
 
-        await Dialogs.SuccessAsync(mode == FormMode.Edit ? "แก้ไขผู้ใช้งานสำเร็จ" : "เพิ่มผู้ใช้งานสำเร็จ");
+        await Dialogs.SuccessAsync(mode == FormMode.Edit ? "แก้ไขผู้ใช้งานระบบสำเร็จ" : "เพิ่มผู้ใช้งานระบบสำเร็จ");
         await LoadAsync();
     }
 }

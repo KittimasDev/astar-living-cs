@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:b="clr-namespace:AstarLiving.Client.Common.Behaviors"
              xmlns:ctl="clr-namespace:AstarLiving.Client.Controls"
              xmlns:pages="clr-namespace:AstarLiving.Client.ViewModels.Pages"
              mc:Ignorable="d"
@@ -34,79 +35,104 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="ReceiptText" TargetType="TextBlock" BasedOn="{StaticResource LeftCell}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Active}" Value="False">
+                    <Setter Property="Foreground" Value="#FFC7C7C7" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="ReceiptNumber" TargetType="TextBlock" BasedOn="{StaticResource NumberCell}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Active}" Value="False">
+                    <Setter Property="Foreground" Value="#FFC7C7C7" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
     </UserControl.Resources>
 
-    <ctl:ListPageShell SearchPlaceholder="ค้นหาบ้านเลขที่"
-                       CreateText="{Binding CreateText}"
-                       EmptyMessage="ยังไม่มีใบเสร็จ">
+    <ctl:ListPageShell ShowSearch="False" CreateText="{Binding CreateText}" EmptyMessage="ไม่มีข้อมูล">
+
+        <ctl:ListPageShell.Toolbar>
+            <Button Style="{StaticResource SecondaryButton}" Height="40" MinWidth="220" Margin="0,0,10,0"
+                    Content="ชำระค่าส่วนกลางล่วงหน้า" Command="{Binding CreateAdvanceCommand}" />
+        </ctl:ListPageShell.Toolbar>
 
         <ctl:ListPageShell.Filters>
-            <StackPanel Orientation="Horizontal">
-                <RadioButton Style="{StaticResource ModeTab}" Content="ใบเสร็จค่าส่วนกลาง"
-                             IsChecked="{Binding IsRevenueMode, Converter={StaticResource InverseBool}, Mode=OneWay}"
-                             Command="{Binding ShowMaintenanceModeCommand}" />
-                <RadioButton Style="{StaticResource ModeTab}" Content="ใบเสร็จรายรับอื่น ๆ"
-                             IsChecked="{Binding IsRevenueMode, Mode=OneWay}"
-                             Command="{Binding ShowRevenueModeCommand}" />
+            <StackPanel><ctl:FilterPanel Fields="house,receipt;issueRange,active" />
+                <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                    <RadioButton Style="{StaticResource ModeTab}" Content="ค่าส่วนกลาง"
+                                 IsChecked="{Binding IsRevenueMode, Converter={StaticResource InverseBool}, Mode=OneWay}"
+                                 Command="{Binding ShowMaintenanceModeCommand}" />
+                    <RadioButton Style="{StaticResource ModeTab}" Content="รายรับอื่นๆ"
+                                 IsChecked="{Binding IsRevenueMode, Mode=OneWay}"
+                                 Command="{Binding ShowRevenueModeCommand}" />
+                </StackPanel>
             </StackPanel>
         </ctl:ListPageShell.Filters>
 
         <ctl:ListPageShell.Table>
-            <DataGrid Style="{StaticResource AppDataGrid}" ItemsSource="{Binding Items}">
+            <DataGrid Style="{StaticResource AppDataGrid}" ItemsSource="{Binding Items}"
+                      CanUserSortColumns="True" b:ServerSort.Command="{Binding SortByCommand}">
                 <DataGrid.Columns>
                     <!-- เลขลำดับนับต่อเนื่องข้ามหน้า เหมือนระบบเดิม -->
-                    <DataGridTemplateColumn Header="ลำดับ" Width="Auto" MinWidth="88">
+                    <DataGridTemplateColumn HeaderStyle="{StaticResource CenterColumnHeader}" Header="ลำดับ" Width="88" CanUserSort="False">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <TextBlock HorizontalAlignment="Center">
                                     <TextBlock.Text>
                                         <MultiBinding Converter="{StaticResource RowNumber}">
                                             <Binding />
-                                            <Binding Path="DataContext.Items"
-                                                     RelativeSource="{RelativeSource AncestorType=UserControl}" />
-                                            <Binding Path="DataContext.Page"
-                                                     RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                            <Binding Path="DataContext.Items" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                            <Binding Path="DataContext.Page" RelativeSource="{RelativeSource AncestorType=UserControl}" />
                                         </MultiBinding>
                                     </TextBlock.Text>
                                 </TextBlock>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTextColumn Header="เลขที่ใบเสร็จรับเงิน" Binding="{Binding ReceiptNo}" Width="1.4*" MinWidth="161" ElementStyle="{StaticResource LeftCell}" />
-                    <DataGridTextColumn Header="บ้านเลขที่" Binding="{Binding HouseNo}" Width="*" MinWidth="110" ElementStyle="{StaticResource LeftCell}" />
-                    <DataGridTextColumn Header="ชื่อ-นามสกุล" Binding="{Binding FullName}" Width="2*" MinWidth="200" ElementStyle="{StaticResource LeftCell}" />
-                    <DataGridTextColumn Header="วันที่ออกใบเสร็จ" Binding="{Binding IssueDateText}" Width="*" MinWidth="145" ElementStyle="{StaticResource LeftCell}" />
-                    <DataGridTextColumn Header="รายการ" Binding="{Binding PeriodText}" Width="1.4*" MinWidth="200" ElementStyle="{StaticResource LeftCell}" />
-                    <DataGridTextColumn Header="ยอดที่ชำระทั้งหมด (บาท)" Binding="{Binding TotalText}" Width="Auto" MinWidth="193"
-                                        ElementStyle="{StaticResource NumberCell}" />
-
-                    <DataGridTemplateColumn Header="สถานะ" Width="Auto" MinWidth="130">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <ContentControl Content="{Binding Active}" ContentTemplate="{StaticResource ActiveStatusPill}" />
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-
-                    <DataGridTemplateColumn Header="" Width="160" MinWidth="160">
+                    <DataGridTextColumn Header="เลขที่ใบเสร็จรับเงิน" Binding="{Binding ReceiptNo}" Width="240" SortMemberPath="receipt_no" ElementStyle="{StaticResource ReceiptText}" />
+                    <DataGridTextColumn Header="บ้านเลขที่" Binding="{Binding HouseNo}" Width="140" SortMemberPath="house_no" ElementStyle="{StaticResource ReceiptText}" />
+                    <DataGridTextColumn Header="ชื่อ-นามสกุล" Binding="{Binding FullName}" Width="*" CanUserSort="False" ElementStyle="{StaticResource ReceiptText}" />
+                    <DataGridTextColumn HeaderStyle="{StaticResource RightColumnHeader}" Header="ยอดที่ชำระทั้งหมด (บาท)" Binding="{Binding TotalText}" Width="280" SortMemberPath="total_amount" ElementStyle="{StaticResource ReceiptNumber}" />
+                    <DataGridTextColumn Header="วันที่ออกใบเสร็จ" Binding="{Binding IssueDateText}" Width="220" SortMemberPath="created_at" ElementStyle="{StaticResource ReceiptText}" />
+                    <DataGridTextColumn Header="สถานะ" Binding="{Binding StatusText}" Width="120" CanUserSort="False">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource LeftCell}">
+                                <Setter Property="Foreground" Value="#FF74BA3D" />
+                                <Setter Property="ToolTip" Value="{Binding RejectedReason}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Active}" Value="False">
+                                        <Setter Property="Foreground" Value="#FFEA3D3D" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+                    <DataGridTemplateColumn Header="" Width="170" CanUserSort="False">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <Button Style="{StaticResource IconButton}" ToolTip="ยกเลิกใบเสร็จ" IsEnabled="{Binding CanCancel}"
+                                            Command="{Binding DataContext.CancelReceiptCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}">
+                                        <Path Style="{StaticResource IconPath}" Data="{StaticResource IconClose}" Stroke="{StaticResource DeepBlueBrush}" Width="17" Height="17" />
+                                    </Button>
+                                    <Button Style="{StaticResource IconButton}" ToolTip="ดูรายละเอียด"
+                                            Command="{Binding DataContext.ViewCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}">
+                                        <Path Style="{StaticResource IconPath}" Data="{StaticResource IconView}" Stroke="{StaticResource DeepBlueBrush}" Width="17" Height="17" />
+                                    </Button>
+                                    <Button Style="{StaticResource IconButton}" ToolTip="ดาวน์โหลด"
+                                            Command="{Binding DataContext.DownloadCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}">
+                                        <Path Style="{StaticResource IconPath}" Data="{StaticResource IconDownload}" Stroke="{StaticResource DeepBlueBrush}" Width="17" Height="17" />
+                                    </Button>
                                     <Button Style="{StaticResource IconButton}" ToolTip="พิมพ์ใบเสร็จ"
                                             Command="{Binding DataContext.PrintCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                             CommandParameter="{Binding}">
-                                        <Path Style="{StaticResource IconPath}" Data="{StaticResource IconPrint}"
-                                              Stroke="{StaticResource DeepBlueBrush}" Width="17" Height="17" />
+                                        <Path Style="{StaticResource IconPath}" Data="{StaticResource IconPrint}" Stroke="{StaticResource DeepBlueBrush}" Width="17" Height="17" />
                                     </Button>
-
-                                    <Button Style="{StaticResource SecondaryButton}"
-                                            Height="32" MinWidth="90" FontSize="{StaticResource FontSizeSm}"
-                                            Margin="6,0,0,0"
-                                            Content="ยกเลิก"
-                                            Foreground="{StaticResource DangerBrush}"
-                                            IsEnabled="{Binding CanCancel}"
-                                            Command="{Binding DataContext.CancelReceiptCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                            CommandParameter="{Binding}" />
                                 </StackPanel>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>

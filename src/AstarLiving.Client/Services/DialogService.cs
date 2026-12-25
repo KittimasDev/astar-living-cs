@@ -56,8 +56,13 @@ public sealed class DialogService
 
     /// <summary>รับข้อความสั้น ๆ เช่น เหตุผลที่ยกเลิกเอกสาร คืน null เมื่อผู้ใช้ยกเลิก</summary>
     public Task<string?> PromptAsync(
-        string title, string label, string placeholder = "", bool required = true, int? maxLength = null) =>
-        ShowAsync(new TextInputDialogViewModel(title, label, placeholder, required, maxLength));
+        string title, string label, string placeholder = "", bool required = true, int? maxLength = null,
+        string cancelText = "ยกเลิก", string confirmText = "ยืนยัน") =>
+        ShowAsync(new TextInputDialogViewModel(title, label, placeholder, required, maxLength)
+        {
+            CancelText = cancelText,
+            ConfirmText = confirmText,
+        });
 
     /// <summary>
     /// ปิดกล่องบนสุด ใช้ตอนผู้ใช้กดพื้นหลังหรือกด Esc

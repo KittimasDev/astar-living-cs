@@ -23,13 +23,17 @@ public sealed class InvoiceRow(PaymentResponse payment)
 
     public string PeriodText => ThaiFormat.MonthYear(Payment.Month, Payment.Year);
 
-    public string AmountDueText => ThaiFormat.Money(Payment.AmountDue);
+    public string MonthText => Payment.Month is >= 1 and <= 12 ? ThaiFormat.ShortMonths[Payment.Month - 1] : "-";
 
-    public string FineText => ThaiFormat.Money(Payment.Fine ?? 0m);
+    public string YearText => Payment.Year.ToString();
 
-    public string CollectionFeeText => ThaiFormat.Money(Payment.CollectionFee ?? 0m);
+    public string AmountDueText => ThaiFormat.Money2(Payment.AmountDue);
 
-    public string TotalDueText => ThaiFormat.Money(Payment.TotalDue);
+    public string FineText => ThaiFormat.Money2(Payment.Fine ?? 0m);
+
+    public string CollectionFeeText => ThaiFormat.Money2(Payment.CollectionFee ?? 0m);
+
+    public string TotalDueText => ThaiFormat.Money2(Payment.TotalDue);
 
     public string IssueDateText => ThaiFormat.DocumentDate(Payment.PaymentDate);
 
@@ -61,31 +65,9 @@ public sealed partial class InvoicePageViewModel(
 {
     public override string Title => "ใบแจ้งหนี้";
 
-    [ObservableProperty]
-    private int? _filterYear;
+    protected override bool UsesHouseFilter => true;
 
-    [ObservableProperty]
-    private MonthOption? _filterMonth;
-
-    public IReadOnlyList<int> AvailableYears { get; } =
-        Enumerable.Range(ThaiFormat.CurrentBuddhistYear - 5, 7).Reverse().ToList();
-
-    public IReadOnlyList<MonthOption> Months { get; } =
-        Enumerable.Range(1, 12).Select(m => new MonthOption(m, ThaiFormat.FullMonths[m - 1])).ToList();
-
-    public bool CanDeletePeriod => FilterYear is not null && FilterMonth is not null;
-
-    partial void OnFilterYearChanged(int? value)
-    {
-        OnPropertyChanged(nameof(CanDeletePeriod));
-        _ = ReloadFromFirstPageAsync();
-    }
-
-    partial void OnFilterMonthChanged(MonthOption? value)
-    {
-        OnPropertyChanged(nameof(CanDeletePeriod));
-        _ = ReloadFromFirstPageAsync();
-    }
+    public bool CanDeletePeriod => Filters.Applied is { Year: not null, Month: not null };
 
     protected override async Task<PagedResult<InvoiceRow>> FetchAsync(CancellationToken ct)
     {
@@ -94,21 +76,18 @@ public sealed partial class InvoicePageViewModel(
         var path = new QueryBuilder($"api/v1/projects/{ProjectId}/payments")
             .Add("page", Page)
             .Add("limit", PageSize)
-            .Add("house_no", Query)
-            .Add("year", FilterYear)
-            .Add("month", FilterMonth?.Value)
+            .Add("resident_id", Filters.Applied.ResidentId)
+            .Add("inv_no", Filters.Applied.InvoiceNo)
+            .Add("year", Filters.Applied.Year)
+            .Add("month", Filters.Applied.Month)
+            // หน้าเว็บเดิมแสดงเฉพาะใบแจ้งหนี้ปกติ ใบล่วงหน้าไม่ขึ้นในรายการนี้
+            .Add("advance", false)
             .Add("order_field", OrderField)
             .Add("order_type", OrderType);
 
         var result = await Api.GetPagedAsync<PaymentResponse>(path, ct);
 
         return new PagedResult<InvoiceRow>(result.Items.Select(p => new InvoiceRow(p)).ToList(), result.Page);
-    }
-
-    private Task ReloadFromFirstPageAsync()
-    {
-        Page = 1;
-        return LoadAsync();
     }
 
     /// <summary>ออกใบแจ้งหนี้ทั้งงวด</summary>
@@ -126,8 +105,21 @@ public sealed partial class InvoicePageViewModel(
 
         if (!await Dialogs.ShowAsync(wizard)) return;
 
-        await Dialogs.SuccessAsync("ออกใบแจ้งหนี้สำเร็จ");
         await LoadAsync();
+
+        // เว็บเดิมเปิดหน้าสำเร็จที่พิมพ์ใบแจ้งหนี้ของงวดนี้ได้ทันที
+        var print = await Dialogs.ConfirmAsync(
+            "ออกใบแจ้งหนี้สำเร็จ",
+            "ต้องการเปิดไฟล์ PDF เพื่อพิมพ์หรือบันทึกหรือไม่",
+            confirmText: "พิมพ์ไฟล์ PDF",
+            cancelText: "ย้อนกลับ");
+
+        if (!print || wizard.Result is not { } result) return;
+
+        await documents.OpenAsync(
+            $"api/v1/projects/{ProjectId}/payments/invoices/pdf",
+            new { month = result.Month, year = result.Year, payment_ids = result.PaymentIds },
+            $"ใบแจ้งหนี้-{result.Month:00}-{result.Year}");
     }
 
     /// <summary>ออกใบแจ้งหนี้ล่วงหน้าให้บ้านเดียวหลายเดือน</summary>
@@ -141,9 +133,40 @@ public sealed partial class InvoicePageViewModel(
 
         if (!await Dialogs.ShowAsync(dialog)) return;
 
-        await Dialogs.SuccessAsync("ออกใบแจ้งหนี้ล่วงหน้าสำเร็จ");
         await LoadAsync();
+
+        var print = await Dialogs.ConfirmAsync(
+            "ออกใบเสร็จสำเร็จ",
+            "ต้องการเปิดไฟล์ PDF เพื่อพิมพ์หรือบันทึกหรือไม่",
+            confirmText: "พิมพ์ไฟล์ PDF",
+            cancelText: "ย้อนกลับ");
+
+        if (print && dialog.InvNo is { } invNo)
+        {
+            await documents.OpenAsync(
+                $"api/v1/projects/{ProjectId}/payments/advance-invoices/pdf",
+                new { inv_no = invNo },
+                $"ใบเสร็จล่วงหน้า-{invNo}");
+        }
     }
+
+    /// <summary>ชื่อไฟล์แบบเดียวกับที่เว็บเดิมตั้งให้ตอนดาวน์โหลด</summary>
+    private static string FileNameOf(InvoiceRow row) =>
+        $"ใบแจ้งหนี้ {row.FullName} {row.Payment.Month:00}-{row.Payment.Year}";
+
+    [RelayCommand]
+    private Task ViewAsync(InvoiceRow? row) =>
+        row is null || ProjectId is null
+            ? Task.CompletedTask
+            : documents.PreviewAsync($"api/v1/projects/{ProjectId}/payments/invoices/pdf/{row.Id}", new { });
+
+    [RelayCommand]
+    private Task DownloadAsync(InvoiceRow? row) =>
+        row is null || ProjectId is null
+            ? Task.CompletedTask
+            : documents.SaveAsync(
+                () => Api.PostFileAsync($"api/v1/projects/{ProjectId}/payments/invoices/pdf/{row.Id}", new { }),
+                FileNameOf(row));
 
     // เส้นทางพิมพ์เป็น POST ที่บังคับให้มี body จึงต้องส่ง object ว่างไปแม้ไม่มีเงื่อนไขเพิ่ม
     [RelayCommand]
@@ -163,14 +186,14 @@ public sealed partial class InvoicePageViewModel(
 
         if (!CanDeletePeriod)
         {
-            await Dialogs.ErrorAsync("กรุณาเลือกเดือนและปีก่อน", "การพิมพ์ทั้งงวดต้องระบุงวดที่ต้องการ");
+            await Dialogs.ErrorAsync("กรุณาเลือกเดือนและปี แล้วกดค้นหาก่อน", "การพิมพ์ทั้งงวดต้องระบุงวดที่ต้องการ");
             return;
         }
 
         await documents.OpenAsync(
             $"api/v1/projects/{ProjectId}/payments/invoices/pdf",
-            new { month = FilterMonth!.Value, year = FilterYear },
-            $"ใบแจ้งหนี้-{FilterMonth.Label}-{FilterYear}");
+            new { month = Filters.Applied.Month!.Value, year = Filters.Applied.Year },
+            $"ใบแจ้งหนี้-{ThaiFormat.FullMonths[Filters.Applied.Month!.Value - 1]}-{Filters.Applied.Year}");
     }
 
     /// <summary>
@@ -184,12 +207,12 @@ public sealed partial class InvoicePageViewModel(
 
         if (!CanDeletePeriod)
         {
-            await Dialogs.ErrorAsync("กรุณาเลือกเดือนและปีก่อน", "การลบทั้งงวดต้องระบุงวดที่ต้องการลบ");
+            await Dialogs.ErrorAsync("กรุณาเลือกเดือนและปี แล้วกดค้นหาก่อน", "การลบทั้งงวดต้องระบุงวดที่ต้องการลบ");
             return;
         }
 
         var confirmed = await Dialogs.ConfirmAsync(
-            $"ยืนยันการลบใบแจ้งหนี้งวด {FilterMonth!.Label} {FilterYear}",
+            $"ยืนยันการลบใบแจ้งหนี้งวด {ThaiFormat.FullMonths[Filters.Applied.Month!.Value - 1]} {Filters.Applied.Year}",
             "ใบแจ้งหนี้ทุกใบของงวดนี้จะถูกลบ และย้อนกลับไม่ได้",
             confirmText: "ลบทั้งงวด",
             isDestructive: true);
@@ -199,7 +222,7 @@ public sealed partial class InvoicePageViewModel(
         var done = await RunAsync(async () =>
         {
             var result = await Api.DeleteAsync<DeleteByMonthResult>(
-                $"api/v1/projects/{ProjectId}/payments/month/{FilterMonth.Value}/{FilterYear}");
+                $"api/v1/projects/{ProjectId}/payments/month/{Filters.Applied.Month}/{Filters.Applied.Year}");
 
             await Dialogs.SuccessAsync($"ลบใบแจ้งหนี้แล้ว {result.Deleted} ใบ");
         });

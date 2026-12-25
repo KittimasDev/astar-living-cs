@@ -16,6 +16,9 @@ public sealed partial class RevenueItemRow : ObservableObject
     private string _description = string.Empty;
 
     [ObservableProperty]
+    private int _no;
+
+    [ObservableProperty]
     private string _quantity = "1";
 
     [ObservableProperty]
@@ -28,7 +31,9 @@ public sealed partial class RevenueItemRow : ObservableObject
     /// <summary>ยอดของบรรทัดนี้ = จำนวน x ราคาต่อหน่วย</summary>
     public decimal Total => (ParseNumber(Quantity) ?? 0m) * (ParseNumber(UnitPrice) ?? 0m);
 
-    public string TotalText => ThaiFormat.Money(Total);
+    public string TotalText => ThaiFormat.Money2(Total);
+
+    public string UnitPriceText => ThaiFormat.Money2(ParseNumber(UnitPrice) ?? 0m);
 
     public bool IsFilled => !string.IsNullOrWhiteSpace(Description) && ParseNumber(UnitPrice) is not null;
 
@@ -72,9 +77,32 @@ public sealed partial class RevenueFormDialogViewModel : DialogViewModel<bool>
         AddItem();
     }
 
-    public override double DialogWidth => 880;
+    public override double DialogWidth => Step switch { 1 => 520, 2 => 720, _ => 900 };
 
-    public string Title => "เพิ่มใบเสร็จรายรับอื่น ๆ";
+    [ObservableProperty]
+    private int _step = 1;
+
+    public bool IsStep1 => Step == 1;
+
+    public bool IsStep2 => Step == 2;
+
+    public bool IsStep3 => Step == 3;
+
+    public string Title => Step switch { 1 => "เลือกลูกบ้าน", 2 => "รายการรายรับ", _ => "ใบเสร็จรายรับอื่นๆ" };
+
+    partial void OnStepChanged(int value)
+    {
+        OnPropertyChanged(nameof(IsStep1));
+        OnPropertyChanged(nameof(IsStep2));
+        OnPropertyChanged(nameof(IsStep3));
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(DialogWidth));
+        NextCommand.NotifyCanExecuteChanged();
+    }
+
+    private const int MaxItems = 6;
+
+    private List<ResidentBrief> _allResidents = [];
 
     public ObservableCollection<ResidentBrief> Residents { get; } = [];
 
@@ -86,13 +114,16 @@ public sealed partial class RevenueFormDialogViewModel : DialogViewModel<bool>
     private ResidentBrief? _selectedResident;
 
     [ObservableProperty]
+    private string _residentSearch = string.Empty;
+
+    [ObservableProperty]
     private PaymentMethodResponse? _selectedMethod;
 
     [ObservableProperty]
     private DateTime _issueDate = ThaiFormat.NowBangkok.Date;
 
     [ObservableProperty]
-    private string _bankName = string.Empty;
+    private string? _bankName;
 
     [ObservableProperty]
     private string _chequeNo = string.Empty;
@@ -100,18 +131,62 @@ public sealed partial class RevenueFormDialogViewModel : DialogViewModel<bool>
     [ObservableProperty]
     private string _note = string.Empty;
 
+    public IReadOnlyList<string> Banks { get; } =
+    [
+        "ธนาคารกสิกรไทย (Kasikornbank / KBank)",
+        "ธนาคารไทยพาณิชย์ (Siam Commercial Bank / SCB)",
+        "ธนาคารกรุงไทย (Krungthai Bank)",
+        "ธนาคารกรุงเทพ (Bangkok Bank)",
+        "ธนาคารกรุงศรีอยุธยา (Bank of Ayudhya / Krungsri)",
+        "ธนาคารทหารไทยธนชาต (TTB / TMBThanachart Bank)",
+        "ธนาคารออมสิน (Government Savings Bank)",
+        "ธนาคารเพื่อการเกษตรและสหกรณ์การเกษตร (BAAC)",
+        "ธนาคารยูโอบี (UOB)",
+        "ธนาคารซีไอเอ็มบีไทย (CIMB Thai Bank)",
+        "ธนาคารอิสลามแห่งประเทศไทย",
+        "ธนาคารอาคารสงเคราะห์",
+    ];
+
+    public string ResidentName => SelectedResident?.FullName ?? string.Empty;
+
+    public string ResidentHouse => $"บ้านเลขที่ {SelectedResident?.HouseNo}";
+
     public bool NeedsBankName => SelectedMethod?.Code is "TRANSFER" or "CHEQUE";
 
     public bool NeedsChequeNo => SelectedMethod?.Code == "CHEQUE";
 
     public decimal GrandTotal => Items.Sum(i => i.Total);
 
-    public string GrandTotalText => ThaiFormat.Money(GrandTotal);
+    public string GrandTotalText => ThaiFormat.Money2(GrandTotal);
+
+    public string AddItemText => $"เพิ่มรายการ ({Items.Count}/{MaxItems})";
+
+    partial void OnSelectedResidentChanged(ResidentBrief? value)
+    {
+        OnPropertyChanged(nameof(ResidentName));
+        OnPropertyChanged(nameof(ResidentHouse));
+        NextCommand.NotifyCanExecuteChanged();
+    }
 
     partial void OnSelectedMethodChanged(PaymentMethodResponse? value)
     {
         OnPropertyChanged(nameof(NeedsBankName));
         OnPropertyChanged(nameof(NeedsChequeNo));
+        NextCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnResidentSearchChanged(string value) => FilterResidents();
+
+    private void FilterResidents()
+    {
+        var keyword = ResidentSearch.Trim();
+
+        Residents.Clear();
+        foreach (var r in _allResidents.Where(r => keyword.Length == 0
+                     || r.FullName.Contains(keyword, StringComparison.OrdinalIgnoreCase)))
+        {
+            Residents.Add(r);
+        }
     }
 
     public async Task InitializeAsync()
@@ -121,18 +196,15 @@ public sealed partial class RevenueFormDialogViewModel : DialogViewModel<bool>
             var residentPath = new QueryBuilder($"api/v1/projects/{_projectId}/residents/all").Add("no_limit", true);
             var residents = await _api.GetPagedAsync<ResidentResponse>(residentPath);
 
-            Residents.Clear();
-            foreach (var r in residents.Items)
+            _allResidents = residents.Items.Select(r => new ResidentBrief
             {
-                Residents.Add(new ResidentBrief
-                {
-                    Id = r.Id,
-                    ProjectId = r.ProjectId,
-                    HouseNo = r.HouseNo,
-                    FullName = r.FullName,
-                    Address = r.Address,
-                });
-            }
+                Id = r.Id,
+                ProjectId = r.ProjectId,
+                HouseNo = r.HouseNo,
+                FullName = r.FullName,
+                Address = r.Address,
+            }).ToList();
+            FilterResidents();
 
             var methodPath = new QueryBuilder("api/v1/payment_method").Add("no_limit", true).Add("active", true);
             var methods = await _api.GetPagedAsync<PaymentMethodResponse>(methodPath);
@@ -140,11 +212,23 @@ public sealed partial class RevenueFormDialogViewModel : DialogViewModel<bool>
             PaymentMethods.Clear();
             foreach (var m in methods.Items) PaymentMethods.Add(m);
 
-            SelectedMethod = PaymentMethods.FirstOrDefault();
+            SelectedMethod = PaymentMethods.FirstOrDefault(m => m.Code == "CASH");
         });
     }
 
-    [RelayCommand]
+    private void RefreshItems()
+    {
+        for (var i = 0; i < Items.Count; i++) Items[i].No = i + 1;
+
+        OnPropertyChanged(nameof(GrandTotal));
+        OnPropertyChanged(nameof(GrandTotalText));
+        OnPropertyChanged(nameof(AddItemText));
+        AddItemCommand.NotifyCanExecuteChanged();
+    }
+
+    private bool CanAddItem() => Items.Count < MaxItems;
+
+    [RelayCommand(CanExecute = nameof(CanAddItem))]
     private void AddItem()
     {
         var row = new RevenueItemRow();
@@ -155,6 +239,7 @@ public sealed partial class RevenueFormDialogViewModel : DialogViewModel<bool>
         };
 
         Items.Add(row);
+        RefreshItems();
     }
 
     [RelayCommand]
@@ -164,43 +249,61 @@ public sealed partial class RevenueFormDialogViewModel : DialogViewModel<bool>
         if (row is null || Items.Count <= 1) return;
 
         Items.Remove(row);
-        OnPropertyChanged(nameof(GrandTotal));
-        OnPropertyChanged(nameof(GrandTotalText));
+        RefreshItems();
     }
 
-    [RelayCommand]
-    private async Task SubmitAsync()
+    private bool CanNext() => Step switch
+    {
+        1 => SelectedResident is not null,
+        3 => SelectedMethod is not null,
+        _ => true,
+    };
+
+    [RelayCommand(CanExecute = nameof(CanNext))]
+    private async Task NextAsync()
     {
         ClearError();
 
-        if (SelectedResident is null)
+        switch (Step)
         {
-            ErrorMessage = "กรุณาเลือกบ้าน";
-            return;
-        }
+            case 1:
+                Step = 2;
+                return;
 
-        if (SelectedMethod is null)
-        {
-            ErrorMessage = "กรุณาเลือกวิธีการชำระเงิน";
-            return;
-        }
+            case 2:
+                // กติกาเดียวกับเว็บเดิม: ครบทุกช่อง ชื่อไม่เกิน 70 ตัว จำนวนและราคาตั้งแต่ 1 ขึ้นไป
+                if (Items.Any(i => string.IsNullOrWhiteSpace(i.Description)))
+                    ErrorMessage = "กรุณากรอกชื่อรายการค่าใช้จ่าย";
+                else if (Items.Any(i => i.Description.Trim().Length > 70))
+                    ErrorMessage = "ชื่อรายการต้องไม่เกิน 70 ตัวอักษร";
+                else if (Items.Any(i => RevenueItemRow.ParseNumber(i.Quantity) is not >= 1m))
+                    ErrorMessage = "กรุณากรอกจำนวนหน่วย (ต้องมากกว่า 0)";
+                else if (Items.Any(i => RevenueItemRow.ParseNumber(i.UnitPrice) is not >= 1m))
+                    ErrorMessage = "กรุณากรอกราคาต่อหน่วย (ต้องมากกว่า 0)";
+                else
+                    Step = 3;
+                return;
 
-        var filled = Items.Where(i => i.IsFilled).ToList();
-        if (filled.Count == 0)
+            default:
+                await SubmitAsync();
+                return;
+        }
+    }
+
+    /// <summary>ใบที่เพิ่งออก หน้าเรียกใช้เปิดให้พิมพ์ต่อ</summary>
+    public RevenueTransactionResponse? Result { get; private set; }
+
+    private async Task SubmitAsync()
+    {
+        if (NeedsChequeNo && string.IsNullOrWhiteSpace(ChequeNo))
         {
-            ErrorMessage = "กรุณากรอกรายการอย่างน้อยหนึ่งบรรทัด";
+            ErrorMessage = "กรุณากรอกเลขที่เช็ค";
             return;
         }
 
         if (NeedsBankName && string.IsNullOrWhiteSpace(BankName))
         {
-            ErrorMessage = "กรุณากรอกชื่อธนาคาร";
-            return;
-        }
-
-        if (NeedsChequeNo && string.IsNullOrWhiteSpace(ChequeNo))
-        {
-            ErrorMessage = "กรุณากรอกเลขที่เช็ค";
+            ErrorMessage = "กรุณาเลือกธนาคาร";
             return;
         }
 
@@ -208,14 +311,14 @@ public sealed partial class RevenueFormDialogViewModel : DialogViewModel<bool>
 
         var ok = await RunAsync(async () =>
         {
-            await _api.PostAsync<RevenueTransactionResponse>("api/transactions", new CreateRevenueTransactionRequest
+            Result = await _api.PostAsync<RevenueTransactionResponse>("api/transactions", new CreateRevenueTransactionRequest
             {
                 ProjectId = _projectId,
                 IssueDate = issueDate,
-                ResidentId = SelectedResident.Id,
+                ResidentId = SelectedResident!.Id,
                 PaymentDetail = new RevenuePaymentDetailContract
                 {
-                    Items = filled.Select((item, index) => new RevenueItemContract
+                    Items = Items.Select((item, index) => new RevenueItemContract
                     {
                         ItemNo = index + 1,
                         Description = item.Description.Trim(),
@@ -226,9 +329,10 @@ public sealed partial class RevenueFormDialogViewModel : DialogViewModel<bool>
                     GrandTotal = GrandTotal,
                 },
                 TotalAmount = GrandTotal,
-                PaymentMethodId = SelectedMethod.Id,
-                BankName = string.IsNullOrWhiteSpace(BankName) ? null : BankName.Trim(),
-                ChequeNo = string.IsNullOrWhiteSpace(ChequeNo) ? null : ChequeNo.Trim(),
+                PaymentMethodId = SelectedMethod!.Id,
+                BankName = NeedsBankName ? BankName : null,
+                // เว็บเดิมส่ง "-" เมื่อไม่ได้จ่ายด้วยเช็ค
+                ChequeNo = NeedsChequeNo ? ChequeNo.Trim() : "-",
                 Note = string.IsNullOrWhiteSpace(Note) ? null : Note.Trim(),
                 PaymentDate = issueDate,
             });
@@ -238,8 +342,11 @@ public sealed partial class RevenueFormDialogViewModel : DialogViewModel<bool>
     }
 
     [RelayCommand]
-    private async Task CancelAsync()
+    private void Back()
     {
-        if (await _dialogs.ConfirmExitAsync()) Close(false);
+        ClearError();
+
+        if (Step > 1) Step--;
+        else Close(false);
     }
 }

@@ -335,9 +335,10 @@ public static class ArrearsResidentWorkbook
             cell.Style.Alignment.WrapText = true;
             cell.Style.Alignment.Horizontal = isMoney
                 ? XLAlignmentHorizontalValues.Right
-                : XLAlignmentHorizontalValues.Left;
+                : XLAlignmentHorizontalValues.Center;
 
             if (isMoney) cell.Style.NumberFormat.Format = MoneyFormat;
         }
     }
 }
+

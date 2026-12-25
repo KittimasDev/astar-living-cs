@@ -97,6 +97,7 @@ public static class DashboardCalculator
     {
         return unpaidPayments
             .GroupBy(p => p.ResidentId)
+            .OrderBy(g => g.Key)
             .Select(g =>
             {
                 var first = g.First();

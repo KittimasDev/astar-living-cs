@@ -1,5 +1,9 @@
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Reflection;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using AstarLiving.Shared.Contracts;
 using AstarLiving.Client.Common;
 using AstarLiving.Client.Services;
 using AstarLiving.Client.ViewModels.Dialogs;
@@ -20,13 +24,17 @@ public sealed partial class ShellViewModel : ObservableObjectBase
 
     private readonly UpdateService _updates;
 
+    private readonly ApiClient _api;
+
     public ShellViewModel(
         NavigationService navigation,
         AuthApi auth,
         AuthSession session,
         DialogService dialogs,
-        UpdateService updates)
+        UpdateService updates,
+        ApiClient api)
     {
+        _api = api;
         _navigation = navigation;
         _auth = auth;
         _session = session;
@@ -48,6 +56,10 @@ public sealed partial class ShellViewModel : ObservableObjectBase
 
     [ObservableProperty]
     private PageViewModel? _currentPage;
+
+    /// <summary>โลโก้บนแถบเมนู: โลโก้โครงการ ส่วน SUPERADMIN เห็นโลโก้ระบบ เหมือน Navbar.tsx</summary>
+    [ObservableProperty]
+    private ImageSource? _sidebarLogo;
 
     [ObservableProperty]
     private string _pageTitle = string.Empty;
@@ -71,6 +83,9 @@ public sealed partial class ShellViewModel : ObservableObjectBase
     /// <summary>ยิงเมื่อออกจากระบบแล้ว ให้โปรแกรมพากลับไปหน้าเข้าสู่ระบบ</summary>
     public event EventHandler? SignedOut;
 
+    /// <summary>ผลการออกจากระบบครั้งล่าสุด false = เครื่องแม่ข่ายไม่ตอบ</summary>
+    public bool ServerConfirmedSignOut { get; private set; }
+
     /// <summary>ข้อความสถานะการอัปเดตบนแถบท้าย</summary>
     public string UpdateStatusText => _updates.StatusText;
 
@@ -82,6 +97,8 @@ public sealed partial class ShellViewModel : ObservableObjectBase
         MenuItems.Clear();
         foreach (var node in AppMenu.Build(role)) MenuItems.Add(node);
 
+        _ = LoadSidebarLogoAsync(role);
+
         await _navigation.NavigateAsync(AppMenu.LandingPage(role));
 
         // ตรวจอัปเดตเงียบ ๆ หลังหน้าแรกขึ้นแล้ว
@@ -91,6 +108,44 @@ public sealed partial class ShellViewModel : ObservableObjectBase
             await Task.Delay(TimeSpan.FromSeconds(20));
             await _updates.CheckInBackgroundAsync();
         });
+    }
+
+    public async Task LoadSidebarLogoAsync(string role)
+    {
+        if (role == AppMenu.SuperAdmin || _session.ProjectId is not { } projectId)
+        {
+            SidebarLogo = Bundled("living-logo.png");
+            return;
+        }
+
+        try
+        {
+            var project = await _api.GetAsync<ProjectResponse>($"api/v1/projects/{projectId}");
+
+            // ใช้เฉพาะ path ของ URL เพราะเครื่องลูกอาจเข้าเครื่องแม่ด้วยชื่ออื่นกับที่ตั้งไว้
+            var url = new Uri(project.ProjectLogo!, UriKind.Absolute);
+            SidebarLogo = FromBytes(await _api.GetFileAsync(url.AbsolutePath.TrimStart('/')));
+        }
+        catch (Exception)
+        {
+            // โครงการที่ไม่มีโลโก้หรือดึงไม่ได้ ใช้รูปแทนเดียวกับเว็บเดิม
+            SidebarLogo = Bundled("no-logo.png");
+        }
+    }
+
+    private static BitmapImage Bundled(string name) =>
+        new(new Uri($"pack://application:,,,/Assets/Images/{name}"));
+
+    private static BitmapImage FromBytes(byte[] bytes)
+    {
+        var image = new BitmapImage();
+        using var stream = new MemoryStream(bytes);
+        image.BeginInit();
+        image.CacheOption = BitmapCacheOption.OnLoad;
+        image.StreamSource = stream;
+        image.EndInit();
+        image.Freeze();
+        return image;
     }
 
     /// <summary>
@@ -146,9 +201,11 @@ public sealed partial class ShellViewModel : ObservableObjectBase
         IsUserMenuOpen = false;
         IsSigningOut = true;
 
+        ServerConfirmedSignOut = false;
+
         try
         {
-            await _auth.LogoutAsync();
+            ServerConfirmedSignOut = await _auth.LogoutAsync();
         }
         finally
         {

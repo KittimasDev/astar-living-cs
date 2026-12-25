@@ -169,10 +169,10 @@
                        Visibility="{Binding ErrorMessage, Converter={StaticResource StringToVisibility}}" />
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,28,0,0">
-                <Button Content="ยกเลิก" Style="{StaticResource SecondaryButton}"
+                <Button Content="{Binding CancelText}" Style="{StaticResource SecondaryButton}"
                         MinWidth="120" Height="40" Margin="0,0,12,0"
                         Command="{Binding CancelCommand}" />
-                <Button Content="ยืนยัน" Style="{StaticResource PrimaryButton}"
+                <Button Content="{Binding ConfirmText}" Style="{StaticResource PrimaryButton}"
                         MinWidth="120" Height="40"
                         Command="{Binding ConfirmCommand}" />
             </StackPanel>

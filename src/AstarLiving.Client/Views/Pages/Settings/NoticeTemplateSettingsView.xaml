@@ -8,7 +8,7 @@
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=pages:NoticeTemplateSettingsPageViewModel}">
 
-    <ctl:ListPageShell SearchPlaceholder="ค้นหาชื่อหัวข้อ" CreateText="เพิ่มเทมเพลต" EmptyMessage="ไม่มีเทมเพลตใบทวงถาม">
+    <ctl:ListPageShell TableTitle="รายการเทมเพลตค่าทวงถาม" SearchPlaceholder="ค้นหาชื่อหัวข้อ" CreateText="เพิ่มเทมเพลต" EmptyMessage="ไม่มีเทมเพลตใบทวงถาม">
         <ctl:ListPageShell.Table>
             <DataGrid Style="{StaticResource AppDataGrid}" ItemsSource="{Binding Items}">
                 <DataGrid.Columns>
@@ -27,8 +27,7 @@
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTextColumn Header="รหัสเทมเพลต" Binding="{Binding Id}" Width="Auto" MinWidth="133" ElementStyle="{StaticResource NumberCell}" />
-                    <DataGridTextColumn Header="ชื่อหัวข้อ" Binding="{Binding TopicName}" Width="2.5*" MinWidth="220" ElementStyle="{StaticResource LeftCell}" />
+                    <DataGridTextColumn HeaderStyle="{StaticResource RightColumnHeader}" Header="รหัสใบทวงถาม" Binding="{Binding Id}" Width="Auto" MinWidth="133" ElementStyle="{StaticResource NumberCell}" />
                     <DataGridTextColumn Header="โครงการ" Binding="{Binding Project.Name}" Width="2*" MinWidth="190" ElementStyle="{StaticResource LeftCell}" />
                     <DataGridTemplateColumn Header="สถานะการใช้งาน" Width="Auto" MinWidth="150">
                         <DataGridTemplateColumn.CellTemplate>

@@ -8,7 +8,7 @@
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=pages:RateSettingsPageViewModel}">
 
-    <ctl:ListPageShell SearchPlaceholder="" CreateText="เพิ่มอัตราค่าบริการ" EmptyMessage="ยังไม่ได้ตั้งค่าอัตราค่าบริการ" ShowSearch="False">
+    <ctl:ListPageShell TableTitle="รายการอัตราค่าบริการ" SearchPlaceholder="" CreateText="เพิ่มอัตราค่าบริการ" EmptyMessage="ยังไม่ได้ตั้งค่าอัตราค่าบริการ" ShowSearch="False">
         <ctl:ListPageShell.Table>
             <DataGrid Style="{StaticResource AppDataGrid}" ItemsSource="{Binding Items}">
                 <DataGrid.Columns>
@@ -27,12 +27,13 @@
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTextColumn Header="ค่าส่วนกลางต่อตารางวา" Binding="{Binding MaintenanceFeeRate, StringFormat={}{0:#,##0.##}}" Width="*" ElementStyle="{StaticResource NumberCell}" MinWidth="190" />
-                    <DataGridTextColumn Header="ค่าเบี้ยปรับ (%)" Binding="{Binding FineRate, StringFormat={}{0:#,##0.##}}" Width="*" ElementStyle="{StaticResource NumberCell}" MinWidth="141" />
-                    <DataGridTextColumn Header="ค่าทวงถามต่อเดือน" Binding="{Binding CollectionFee, StringFormat={}{0:#,##0.##}}" Width="*" ElementStyle="{StaticResource NumberCell}" MinWidth="164" />
+                    <DataGridTextColumn Header="โครงการ" Binding="{Binding ProjectName}" Width="2*" MinWidth="200" ElementStyle="{StaticResource LeftCell}" />
+                    <DataGridTextColumn HeaderStyle="{StaticResource RightColumnHeader}" Header="ค่าส่วนกลางต่อตารางวา" Binding="{Binding MaintenanceFeeRate, StringFormat={}{0:#,##0.##}}" Width="*" ElementStyle="{StaticResource NumberCell}" MinWidth="190" />
+                    <DataGridTextColumn HeaderStyle="{StaticResource RightColumnHeader}" Header="ค่าเบี้ยปรับ (%)" Binding="{Binding FineRate, StringFormat={}{0:#,##0.##}}" Width="*" ElementStyle="{StaticResource NumberCell}" MinWidth="141" />
+                    <DataGridTextColumn HeaderStyle="{StaticResource RightColumnHeader}" Header="ค่าทวงถามต่อเดือน" Binding="{Binding CollectionFee, StringFormat={}{0:#,##0.##}}" Width="*" ElementStyle="{StaticResource NumberCell}" MinWidth="164" />
                     <DataGridTextColumn Header="Prefix ใบแจ้งหนี้" Binding="{Binding InvoicePrefix}" Width="*" MinWidth="152" ElementStyle="{StaticResource LeftCell}" />
                     <DataGridTextColumn Header="Prefix ใบเสร็จ" Binding="{Binding ReceiptPrefix}" Width="*" MinWidth="138" ElementStyle="{StaticResource LeftCell}" />
-                    <DataGridTextColumn Header="ส่วนลด (%)" Binding="{Binding DiscountRate, StringFormat={}{0:#,##0.##}}" Width="*" ElementStyle="{StaticResource NumberCell}" MinWidth="121" />
+                    <DataGridTextColumn HeaderStyle="{StaticResource RightColumnHeader}" Header="ส่วนลด (%)" Binding="{Binding DiscountRate, StringFormat={}{0:#,##0.##}}" Width="*" ElementStyle="{StaticResource NumberCell}" MinWidth="121" />
                     <DataGridTemplateColumn Header="สถานะการใช้งาน" Width="Auto" MinWidth="150">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>

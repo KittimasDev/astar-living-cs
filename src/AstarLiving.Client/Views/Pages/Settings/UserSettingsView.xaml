@@ -8,7 +8,7 @@
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=pages:UserSettingsPageViewModel}">
 
-    <ctl:ListPageShell SearchPlaceholder="ค้นหาผู้ใช้งาน" CreateText="เพิ่มผู้ใช้งาน" EmptyMessage="ไม่มีผู้ใช้งาน">
+    <ctl:ListPageShell TableTitle="รายการผู้ใช้งานระบบ" SearchPlaceholder="ค้นหาผู้ใช้งาน" CreateText="เพิ่มผู้ใช้งาน" EmptyMessage="ไม่มีผู้ใช้งาน">
         <ctl:ListPageShell.Table>
             <DataGrid Style="{StaticResource AppDataGrid}" ItemsSource="{Binding Items}">
                 <DataGrid.Columns>
@@ -27,11 +27,32 @@
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTextColumn Header="รหัสผู้ใช้งาน" Binding="{Binding Id}" Width="Auto" MinWidth="123" ElementStyle="{StaticResource NumberCell}" />
+                    <DataGridTextColumn HeaderStyle="{StaticResource RightColumnHeader}" Header="รหัสผู้ใช้งาน" Binding="{Binding Id}" Width="Auto" MinWidth="123" ElementStyle="{StaticResource NumberCell}" />
                     <DataGridTextColumn Header="ชื่อเต็ม" Binding="{Binding FullName}" Width="1.8*" MinWidth="190" ElementStyle="{StaticResource LeftCell}" />
                     <DataGridTextColumn Header="โครงการ" Binding="{Binding Project.Name}" Width="1.5*" MinWidth="190" ElementStyle="{StaticResource LeftCell}" />
                     <DataGridTextColumn Header="ชื่อผู้ใช้งาน" Binding="{Binding Username}" Width="*" MinWidth="150" ElementStyle="{StaticResource LeftCell}" />
-                    <DataGridTextColumn Header="สิทธิ์ผู้ใช้งาน" Binding="{Binding Role}" Width="*" MinWidth="150" ElementStyle="{StaticResource LeftCell}" />
+                    <!-- ชื่อสิทธิ์ตามที่เว็บเดิมแสดง -->
+                    <DataGridTemplateColumn Header="สิทธิ์ผู้ใช้งาน" Width="*" MinWidth="150">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock>
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource LeftCell}">
+                                            <Setter Property="Text" Value="{Binding Role}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Role}" Value="SUPERADMIN">
+                                                    <Setter Property="Text" Value="Astar" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Role}" Value="ADMIN">
+                                                    <Setter Property="Text" Value="ผู้จัดการโครงการ" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
                     <DataGridTextColumn Header="อีเมล" Binding="{Binding Email}" Width="1.5*" MinWidth="220" ElementStyle="{StaticResource LeftCell}" />
                     <DataGridTextColumn Header="เบอร์โทร" Binding="{Binding Phone}" Width="*" MinWidth="150" ElementStyle="{StaticResource LeftCell}" />
                     <DataGridTemplateColumn Header="สถานะการใช้งาน" Width="Auto" MinWidth="148">

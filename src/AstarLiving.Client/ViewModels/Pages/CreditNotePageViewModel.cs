@@ -1,5 +1,6 @@
 using AstarLiving.Client.Common;
 using AstarLiving.Client.Services;
+using AstarLiving.Client.ViewModels.Dialogs;
 using AstarLiving.Domain.Enums;
 using AstarLiving.Shared.Contracts;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -20,13 +21,20 @@ public sealed class CreditNoteRow(ReduceNoticeResponse notice)
 
     public string InvNo => Notice.Payment?.InvNo ?? "-";
 
-    public string PeriodText => ThaiFormat.MonthYear(Notice.Month, Notice.Year);
+    /// <summary>"ม.ค. 2568" ปีเต็มแบบคอลัมน์ "เดือนและปี" ของเว็บเดิม</summary>
+    public string PeriodText => $"{MonthText} {Notice.Year}";
 
-    public string FineText => ThaiFormat.Money(Notice.FeeAmountFine ?? 0m);
+    public string MonthText => Notice.Month is >= 1 and <= 12 ? ThaiFormat.ShortMonths[Notice.Month - 1] : "-";
 
-    public string CollectionText => ThaiFormat.Money(Notice.FeeAmountCollection ?? 0m);
+    public string YearText => Notice.Year.ToString();
 
-    public string TotalText => ThaiFormat.Money(Notice.FeeAmountTotal ?? 0m);
+    public string AmountDueText => ThaiFormat.Money2(Notice.Payment?.AmountDue ?? 0m);
+
+    public string FineText => ThaiFormat.Money2(Notice.FeeAmountFine ?? 0m);
+
+    public string CollectionText => ThaiFormat.Money2(Notice.FeeAmountCollection ?? 0m);
+
+    public string TotalText => ThaiFormat.Money2(Notice.FeeAmountTotal ?? 0m);
 
     public string StatusText => Notice.Status switch
     {
@@ -34,9 +42,6 @@ public sealed class CreditNoteRow(ReduceNoticeResponse notice)
         NoticeStatus.CANCELLED => "ลดหนี้แล้ว",
         _ => "รอดำเนินการ",
     };
-
-    /// <summary>ลดหนี้ได้เฉพาะใบที่ยังรอดำเนินการและผูกกับงวดอยู่</summary>
-    public bool CanReduce => Notice.Status == NoticeStatus.PENDING && Notice.PaymentId is not null;
 
     public string DeductedReason => Notice.DeductedReason ?? "-";
 
@@ -46,41 +51,28 @@ public sealed class CreditNoteRow(ReduceNoticeResponse notice)
 /// <summary>
 /// ลดหนี้ — พอร์ตจาก CreditNoteContent.tsx
 ///
-/// ขั้นตอนของระบบเดิม: เลือกแถว → เรียก reduce-check เพื่อดูคำเตือน →
-/// ยืนยันพร้อมกรอกเหตุผล → เรียก PATCH reduce
-/// คำเตือนที่พบบ่อยคือ "งวดเดือนก่อนหน้ายังค้างชำระอยู่" ซึ่งไม่ได้ห้ามทำต่อ
+/// ขั้นตอนของระบบเดิม: เลือกใบแจ้งหนี้ → reduce-check → กรอกหมายเหตุ → ยืนยัน → สำเร็จ
 /// </summary>
 public sealed partial class CreditNotePageViewModel(
     ApiClient api,
     AuthSession session,
-    DialogService dialogs) : ListPageViewModel<CreditNoteRow>(api, session, dialogs)
+    DialogService dialogs,
+    DocumentService documents) : ListPageViewModel<CreditNoteRow>(api, session, dialogs)
 {
     public override string Title => "ลดหนี้";
 
-    [ObservableProperty]
-    private int? _filterYear;
-
-    [ObservableProperty]
-    private MonthOption? _filterMonth;
-
-    public IReadOnlyList<int> AvailableYears { get; } =
-        Enumerable.Range(ThaiFormat.CurrentBuddhistYear - 5, 7).Reverse().ToList();
-
-    public IReadOnlyList<MonthOption> Months { get; } =
-        Enumerable.Range(1, 12).Select(m => new MonthOption(m, ThaiFormat.FullMonths[m - 1])).ToList();
-
-    partial void OnFilterYearChanged(int? value) => _ = ReloadFromFirstPageAsync();
-
-    partial void OnFilterMonthChanged(MonthOption? value) => _ = ReloadFromFirstPageAsync();
+    protected override bool UsesHouseFilter => true;
 
     protected override async Task<PagedResult<CreditNoteRow>> FetchAsync(CancellationToken ct)
     {
         var path = new QueryBuilder("api/v1/reduce")
             .Add("page", Page)
             .Add("limit", PageSize)
-            .Add("house_no", Query)
-            .Add("year", FilterYear)
-            .Add("month", FilterMonth?.Value)
+            .Add("status", nameof(NoticeStatus.CANCELLED))
+            .Add("resident_id", Filters.Applied.ResidentId)
+            .Add("inv_no", Filters.Applied.InvoiceNo)
+            .Add("year", Filters.Applied.Year)
+            .Add("month", Filters.Applied.Month)
             .Add("order_field", OrderField)
             .Add("order_type", OrderType);
 
@@ -91,62 +83,23 @@ public sealed partial class CreditNotePageViewModel(
             result.Page);
     }
 
-    private Task ReloadFromFirstPageAsync()
-    {
-        Page = 1;
-        return LoadAsync();
-    }
-
+    /// <summary>ปุ่ม "ลดหนี้": ขั้นตอนทั้งหมดอยู่ในกล่องเดียว สำเร็จแล้วจึงขึ้นกล่องพิมพ์ใบแจ้งหนี้</summary>
     [RelayCommand]
-    private async Task ReduceAsync(CreditNoteRow? row)
+    private async Task CreateAsync()
     {
-        if (row is null) return;
+        var wizard = new ReducePickerDialogViewModel(Api, Dialogs);
+        _ = wizard.InitializeAsync();
 
-        if (!row.CanReduce)
-        {
-            await Dialogs.ErrorAsync(
-                "ลดหนี้รายการนี้ไม่ได้",
-                row.Notice.PaymentId is null
-                    ? "ใบทวงถามนี้ไม่ได้ผูกกับงวดค่าส่วนกลาง"
-                    : "รายการนี้ถูกดำเนินการไปแล้ว");
-            return;
-        }
+        if (!await Dialogs.ShowAsync(wizard) || wizard.Chosen is not { } chosen) return;
 
-        ReduceCheckResponse? check = null;
-
-        var checkOk = await RunAsync(async () =>
-        {
-            check = await Api.GetAsync<ReduceCheckResponse>($"api/v1/reduce-check/{row.Id}");
-        });
-
-        if (!checkOk || check is null) return;
-
-        // คำเตือนจากการตรวจไม่ได้ห้ามทำต่อ แค่ให้ผู้ใช้รู้ก่อนตัดสินใจ
-        var message = string.IsNullOrWhiteSpace(check.Message)
-            ? $"ยอดที่จะถูกลด {ThaiFormat.Money(check.FeeAmountTotal ?? 0m)} บาท"
-            : $"{check.Message}\nยอดที่จะถูกลด {ThaiFormat.Money(check.FeeAmountTotal ?? 0m)} บาท";
-
-        if (!await Dialogs.ConfirmAsync($"ยืนยันการลดหนี้ บ้านเลขที่ {row.HouseNo}", message)) return;
-
-        // ระบบเดิมจำกัดเหตุผลไว้ 50 ตัวอักษร คงข้อจำกัดเดิมไว้ให้ข้อมูลเทียบกันได้
-        var reason = await Dialogs.PromptAsync(
-            "เหตุผลในการลดหนี้",
-            "ระบุเหตุผล",
-            "เช่น ผ่อนผันตามมติที่ประชุม",
-            maxLength: 50);
-
-        if (reason is null) return;
-
-        var done = await RunAsync(async () =>
-        {
-            await Api.PatchAsync<CancelReduceResponse>(
-                $"api/v1/reduce/{row.Id}",
-                new CancelReduceRequest { DeductedReason = reason });
-        });
-
-        if (!done) return;
-
-        await Dialogs.SuccessAsync("ลดหนี้สำเร็จ");
         await LoadAsync();
+
+        var notice = chosen.Notice;
+
+        await Dialogs.ShowAsync(new CreditNoteSuccessDialogViewModel(
+            documents,
+            ProjectId,
+            notice.Payment?.Id ?? notice.PaymentId,
+            $"ใบแจ้งหนี้-{chosen.HouseNo}-{chosen.PeriodText}"));
     }
 }

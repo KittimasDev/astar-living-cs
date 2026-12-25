@@ -25,6 +25,22 @@
         <Setter Property="Margin" Value="0,0,0,22" />
     </Style>
 
+    <!-- ตารางลดหนี้: แถวค่าทวงถามและเบี้ยปรับเป็นสีแดง -->
+    <Style x:Key="ReduceTextCell" TargetType="TextBlock" BasedOn="{StaticResource LeftCell}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsRed}" Value="True">
+                <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="ReduceNumberCell" TargetType="TextBlock" BasedOn="{StaticResource NumberCell}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsRed}" Value="True">
+                <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
     <DataTemplate x:Key="WizardErrorBanner">
         <Border Background="#FFFFF1F0" BorderBrush="#FFFFCCC7" BorderThickness="1"
                 CornerRadius="8" Padding="14,10,14,10" Margin="0,16,0,0"
@@ -44,186 +60,186 @@
             <!-- ขั้นที่ 1: เลือกบ้าน -->
             <StackPanel Visibility="{Binding IsStep1, Converter={StaticResource BoolToVisibility}}">
                 <TextBox Style="{StaticResource PillTextBox}" Height="40" Margin="0,0,0,12"
-                         b:Placeholder.Text="ค้นหาชื่อลูกบ้าน"
+                         b:Placeholder.Text="ค้นหาลูกบ้าน"
                          Text="{Binding ResidentSearch, UpdateSourceTrigger=PropertyChanged}" />
-
-                <Border BorderBrush="{StaticResource BorderLightBrush}" BorderThickness="1" CornerRadius="8">
-                    <DataGrid Style="{StaticResource AppDataGrid}" Height="340"
-                              ItemsSource="{Binding Residents}"
-                              SelectedItem="{Binding SelectedResident}">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="บ้านเลขที่" Binding="{Binding HouseNo}" Width="*" MinWidth="110" ElementStyle="{StaticResource LeftCell}" />
-                            <DataGridTextColumn Header="ชื่อ-นามสกุล" Binding="{Binding FullName}" Width="2*" MinWidth="200" ElementStyle="{StaticResource LeftCell}" />
-                            <DataGridTextColumn Header="ที่อยู่" Binding="{Binding Address}" Width="2*" MinWidth="240" ElementStyle="{StaticResource LeftCell}" />
-                        </DataGrid.Columns>
-                    </DataGrid>
-                </Border>
-            </StackPanel>
-
-            <!-- ขั้นที่ 2: เลือกงวดและรายการย่อย -->
-            <StackPanel Visibility="{Binding IsStep2, Converter={StaticResource BoolToVisibility}}">
-                <TextBlock Text="{Binding ResidentLabel}" FontWeight="Medium"
-                           Foreground="{StaticResource DeepBlueBrush}" Margin="0,0,0,12" />
-
-                <CheckBox Style="{StaticResource AppCheckBox}" Margin="0,0,0,12"
-                          Content="ใช้ส่วนลดรายปี (ระบบจะสร้างงวดล่วงหน้าเดือน 2-12 ให้อัตโนมัติ)"
-                          IsChecked="{Binding UseDiscount}"
-                          Visibility="{Binding DiscountAvailable, Converter={StaticResource BoolToVisibility}}" />
-
-                <ScrollViewer MaxHeight="400" VerticalScrollBarVisibility="Auto">
-                    <ItemsControl ItemsSource="{Binding Invoices}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border BorderBrush="{StaticResource BorderLightBrush}" BorderThickness="1"
-                                        CornerRadius="8" Padding="16,12,16,12" Margin="0,0,0,10">
-                                    <StackPanel>
-                                        <Grid Margin="0,0,0,8">
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="{Binding PeriodText}" FontWeight="SemiBold"
-                                                           Foreground="{StaticResource DeepBlueBrush}" />
-                                                <TextBlock Text="{Binding InvoiceNo}" Style="{StaticResource MutedText}"
-                                                           Margin="10,0,0,0" VerticalAlignment="Center" />
-                                            </StackPanel>
-                                            <TextBlock HorizontalAlignment="Right">
-                                                <Run Text="เลือกแล้ว" />
-                                                <Run Text="{Binding SelectedTotalText, Mode=OneWay}" FontWeight="SemiBold" />
-                                                <Run Text="บาท" />
-                                            </TextBlock>
-                                        </Grid>
-
-                                        <ItemsControl ItemsSource="{Binding Items}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Grid Margin="0,3,0,3">
-                                                        <CheckBox Style="{StaticResource AppCheckBox}"
-                                                                  Content="{Binding Name}"
-                                                                  IsChecked="{Binding IsSelected}" />
-                                                        <TextBlock Text="{Binding AmountText}" HorizontalAlignment="Right"
-                                                                   Foreground="{StaticResource TextSecondaryBrush}" />
-                                                    </Grid>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </StackPanel>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
-
-                <Border Background="{StaticResource TableHeaderBrush}" CornerRadius="8" Padding="16,12,16,12" Margin="0,8,0,0">
-                    <Grid>
-                        <TextBlock Text="รวมที่เลือกไว้" FontWeight="SemiBold" Foreground="{StaticResource DeepBlueBrush}" />
-                        <TextBlock HorizontalAlignment="Right" FontWeight="Bold" Foreground="{StaticResource DeepBlueBrush}">
-                            <Run Text="{Binding SelectedTotalText, Mode=OneWay}" />
-                            <Run Text="บาท" />
-                        </TextBlock>
-                    </Grid>
-                </Border>
-            </StackPanel>
-
-            <!-- ขั้นที่ 3: สรุปยอด -->
-            <StackPanel Visibility="{Binding IsStep3, Converter={StaticResource BoolToVisibility}}">
-                <DataGrid Style="{StaticResource AppDataGrid}" MaxHeight="360" ItemsSource="{Binding SummaryItems}">
+                <DataGrid Style="{StaticResource AppDataGrid}" Height="300" HorizontalScrollBarVisibility="Disabled"
+                          ItemsSource="{Binding Residents}" SelectedItem="{Binding SelectedResident}">
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="รายการ" Binding="{Binding Name}" Width="3*" MinWidth="200" ElementStyle="{StaticResource LeftCell}" />
-                        <DataGridTextColumn Header="จำนวนหน่วย" Binding="{Binding CountText}" Width="*" MinWidth="120"
-                                            ElementStyle="{StaticResource NumberCell}" />
-                        <DataGridTextColumn Header="ราคาต่อหน่วย (บาท)" Binding="{Binding UnitPriceText}" Width="1.4*" MinWidth="160"
-                                            ElementStyle="{StaticResource NumberCell}" />
-                        <DataGridTextColumn Header="รวมทั้งหมด (บาท)" Binding="{Binding Total, StringFormat={}{0:#,##0.00}}" Width="1.4*" MinWidth="160"
-                                            ElementStyle="{StaticResource NumberCell}" />
+                        <DataGridTemplateColumn Header="บ้านเลขที่" Width="*">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <RadioButton Content="{Binding HouseNo}" IsHitTestVisible="False" Focusable="False"
+                                                 IsChecked="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=DataGridRow}, Mode=OneWay}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="ชื่อ-นามสกุล" Binding="{Binding FullName}" Width="2*" ElementStyle="{StaticResource LeftCell}" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </StackPanel>
+
+            <!-- ขั้นที่ 2: เลือกใบแจ้งหนี้ -->
+            <StackPanel Visibility="{Binding IsStep2, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="{Binding ResidentName}" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding ResidentHouse}" Style="{StaticResource MutedText}" Margin="0,2,0,10" />
+
+                <DataGrid Style="{StaticResource AppDataGrid}" MaxHeight="360" ItemsSource="{Binding Invoices}">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="ปี" Binding="{Binding Year}" Width="90" ElementStyle="{StaticResource LeftCell}" />
+                        <DataGridTextColumn Header="เดือน" Binding="{Binding MonthText}" Width="90" ElementStyle="{StaticResource LeftCell}" />
+                        <DataGridTemplateColumn Width="1.6*">
+                            <DataGridTemplateColumn.HeaderStyle>
+                                <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource AppColumnHeader}">
+                                    <Setter Property="ContentTemplate" Value="{x:Null}" />
+                                </Style>
+                            </DataGridTemplateColumn.HeaderStyle>
+                            <DataGridTemplateColumn.Header>
+                                <StackPanel Orientation="Horizontal">
+                                    <CheckBox Style="{StaticResource AppCheckBox}"
+                                              IsChecked="{Binding DataContext.AllInvoicesSelected, RelativeSource={RelativeSource AncestorType=DataGrid}, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Text="เลขที่ใบแจ้งหนี้" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </DataGridTemplateColumn.Header>
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal">
+                                        <CheckBox Style="{StaticResource AppCheckBox}" IsEnabled="{Binding CanSelectAny, Mode=OneWay}"
+                                                  IsChecked="{Binding AllSelected, UpdateSourceTrigger=PropertyChanged}" /><TextBlock Text="{Binding InvoiceNo}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="*">
+                            <DataGridTemplateColumn.HeaderStyle>
+                                <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource AppColumnHeader}">
+                                    <Setter Property="ContentTemplate" Value="{x:Null}" />
+                                </Style>
+                            </DataGridTemplateColumn.HeaderStyle>
+                            <DataGridTemplateColumn.Header>
+                                <StackPanel Orientation="Horizontal">
+                                    <CheckBox Style="{StaticResource AppCheckBox}"
+                                              IsChecked="{Binding DataContext.AllFineSelected, RelativeSource={RelativeSource AncestorType=DataGrid}, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Text="ค่าเบี้ยปรับ" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </DataGridTemplateColumn.Header>
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal">
+                                        <CheckBox Style="{StaticResource AppCheckBox}" IsEnabled="{Binding CanSelectFine, Mode=OneWay}"
+                                                  IsChecked="{Binding FineSelected, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="*">
+                            <DataGridTemplateColumn.HeaderStyle>
+                                <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource AppColumnHeader}">
+                                    <Setter Property="ContentTemplate" Value="{x:Null}" />
+                                </Style>
+                            </DataGridTemplateColumn.HeaderStyle>
+                            <DataGridTemplateColumn.Header>
+                                <StackPanel Orientation="Horizontal">
+                                    <CheckBox Style="{StaticResource AppCheckBox}"
+                                              IsChecked="{Binding DataContext.AllCollectionSelected, RelativeSource={RelativeSource AncestorType=DataGrid}, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Text="ค่าทวงถาม" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </DataGridTemplateColumn.Header>
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal">
+                                        <CheckBox Style="{StaticResource AppCheckBox}" IsEnabled="{Binding CanSelectCollection, Mode=OneWay}"
+                                                  IsChecked="{Binding CollectionSelected, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="ค่าส่วนกลาง" Width="*">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal">
+                                        <CheckBox Style="{StaticResource AppCheckBox}" IsEnabled="{Binding CanSelectMaintenance, Mode=OneWay}"
+                                                  IsChecked="{Binding MaintenanceSelected, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+                <TextBlock Text="ไม่มีใบแจ้งหนี้ค้างชำระ" Style="{StaticResource MutedText}" HorizontalAlignment="Center" Margin="0,12,0,0"
+                           Visibility="{Binding HasNoInvoices, Converter={StaticResource BoolToVisibility}}" />
+
+                <CheckBox Style="{StaticResource AppCheckBox}" Margin="0,14,0,0" IsChecked="{Binding UseDiscount}"
+                          Visibility="{Binding ShowAdvanceOption, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="ชำระเงินล่วงหน้า 12 เดือน" />
+                        <TextBlock Text=" (เลือกได้เฉพาะเดือนมกราคม)" Style="{StaticResource MutedText}"
+                                   Visibility="{Binding IsNotJanuary, Converter={StaticResource BoolToVisibility}}" />
+                    </StackPanel>
+                </CheckBox>
+            </StackPanel>
+
+            <!-- ขั้นที่ 3: สรุปยอดและวิธีชำระเงิน -->
+            <StackPanel Visibility="{Binding IsStep3, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="{Binding ResidentName}" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding ResidentHouse}" Style="{StaticResource MutedText}" Margin="0,2,0,8" />
+                <TextBlock Text="รายการชำระเงิน" FontWeight="Medium" Margin="0,0,0,6" />
+
+                <DataGrid Style="{StaticResource AppDataGrid}" MaxHeight="220" ItemsSource="{Binding SummaryItems}">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="รายการ" Binding="{Binding Name}" Width="2*" ElementStyle="{StaticResource LeftCell}" />
+                        <DataGridTextColumn HeaderStyle="{StaticResource RightColumnHeader}" Header="จำนวนหน่วย" Binding="{Binding CountText}" Width="*" ElementStyle="{StaticResource NumberCell}" />
+                        <DataGridTextColumn HeaderStyle="{StaticResource RightColumnHeader}" Header="ราคาต่อหน่วย (บาท)" Binding="{Binding UnitPriceText}" Width="1.4*" ElementStyle="{StaticResource NumberCell}" />
+                        <DataGridTextColumn HeaderStyle="{StaticResource RightColumnHeader}" Header="รวมทั้งหมด (บาท)" Binding="{Binding Total, StringFormat={}{0:#,##0.00}}" Width="1.4*" ElementStyle="{StaticResource NumberCell}" />
                     </DataGrid.Columns>
                 </DataGrid>
 
-                <Grid Margin="0,12,0,0"
-                      Visibility="{Binding SummaryHasDiscount, Converter={StaticResource BoolToVisibility}}">
-                    <TextBlock Text="ส่วนลดรายปี" Foreground="{StaticResource TextSecondaryBrush}" />
-                    <TextBlock HorizontalAlignment="Right" Foreground="{StaticResource ActionGreenBrush}">
-                        <Run Text="-" />
-                        <Run Text="{Binding SummaryDiscountText, Mode=OneWay}" />
-                        <Run Text="บาท" />
-                    </TextBlock>
-                </Grid>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,16,14">
+                    <TextBlock Text="รวมเงินทั้งสิ้น" FontWeight="SemiBold" Margin="0,0,32,0" />
+                    <TextBlock Text="{Binding SummaryTotalText}" FontWeight="Bold" Foreground="{StaticResource DeepBlueBrush}" />
+                </StackPanel>
 
-                <Border Background="{StaticResource TableHeaderBrush}" CornerRadius="8" Padding="16,14,16,14" Margin="0,12,0,0">
-                    <Grid>
-                        <TextBlock Text="ยอดที่ต้องชำระ" FontWeight="SemiBold" Foreground="{StaticResource DeepBlueBrush}"
-                                   FontSize="{StaticResource FontSizeMd}" />
-                        <TextBlock HorizontalAlignment="Right" FontWeight="Bold"
-                                   Foreground="{StaticResource DeepBlueBrush}" FontSize="{StaticResource FontSizeMd}">
-                            <Run Text="{Binding SummaryTotalText, Mode=OneWay}" />
-                            <Run Text="บาท" />
-                        </TextBlock>
-                    </Grid>
-                </Border>
-            </StackPanel>
-
-            <!-- ขั้นที่ 4: วิธีชำระเงิน -->
-            <StackPanel Visibility="{Binding IsStep4, Converter={StaticResource BoolToVisibility}}">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="20" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-
-                    <StackPanel Grid.Column="0">
-                        <TextBlock Text="วิธีการชำระเงิน" Style="{StaticResource FieldLabel}" />
-                        <ComboBox Style="{StaticResource PillComboBox}" Height="40"
-                                  b:Placeholder.Text="เลือกวิธีการชำระเงิน"
-                                  ItemsSource="{Binding PaymentMethods}"
-                                  ItemTemplate="{StaticResource NameItemTemplate}"
-                                  SelectedItem="{Binding SelectedMethod}" />
+                <WrapPanel>
+                    <StackPanel Width="340" Margin="0,0,16,14">
+                        <TextBlock Text="วิธีการชำระเงิน *" Style="{StaticResource FieldLabel}" />
+                        <ComboBox Style="{StaticResource PillComboBox}" Height="40" b:Placeholder.Text="เลือกวิธีการชำระเงิน" ItemsSource="{Binding PaymentMethods}" ItemTemplate="{StaticResource NameItemTemplate}" SelectedItem="{Binding SelectedMethod}" />
                     </StackPanel>
-
-                    <StackPanel Grid.Column="2">
-                        <TextBlock Text="วันที่ออกใบเสร็จ" Style="{StaticResource FieldLabel}" />
+                    <StackPanel Width="340" Margin="0,0,16,14">
+                        <TextBlock Text="จำนวนเงินที่จ่าย (บาท) *" Style="{StaticResource FieldLabel}" />
+                        <TextBox Style="{StaticResource PillTextBox}" Height="40" IsEnabled="False" Text="{Binding SummaryTotalText, Mode=OneWay}" />
+                    </StackPanel>
+                    <StackPanel Width="340" Margin="0,0,16,14" Visibility="{Binding NeedsChequeNo, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="เลขที่เช็ค *" Style="{StaticResource FieldLabel}" />
+                        <TextBox Style="{StaticResource PillTextBox}" Height="40" b:Placeholder.Text="กรอกเลขที่เช็ค" Text="{Binding ChequeNo, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                    <StackPanel Width="340" Margin="0,0,16,14" Visibility="{Binding NeedsBankName, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="ธนาคาร *" Style="{StaticResource FieldLabel}" />
+                        <ComboBox Style="{StaticResource PillComboBox}" Height="40" b:Placeholder.Text="เลือกธนาคาร" ItemsSource="{Binding Banks}" SelectedItem="{Binding BankName}" />
+                    </StackPanel>
+                    <StackPanel Width="340" Margin="0,0,16,14">
+                        <TextBlock Text="วันที่ชำระเงิน *" Style="{StaticResource FieldLabel}" />
                         <ctl:ThaiDatePicker SelectedDate="{Binding IssueDate}" />
                     </StackPanel>
-                </Grid>
-
-                <StackPanel Margin="0,16,0,0"
-                            Visibility="{Binding NeedsBankName, Converter={StaticResource BoolToVisibility}}">
-                    <TextBlock Text="ธนาคาร" Style="{StaticResource FieldLabel}" />
-                    <TextBox Style="{StaticResource PillTextBox}" Height="40"
-                             b:Placeholder.Text="กรอกชื่อธนาคาร"
-                             Text="{Binding BankName, UpdateSourceTrigger=PropertyChanged}" />
-                </StackPanel>
-
-                <StackPanel Margin="0,16,0,0"
-                            Visibility="{Binding NeedsChequeNo, Converter={StaticResource BoolToVisibility}}">
-                    <TextBlock Text="เลขที่เช็ค" Style="{StaticResource FieldLabel}" />
-                    <TextBox Style="{StaticResource PillTextBox}" Height="40"
-                             b:Placeholder.Text="กรอกเลขที่เช็ค"
-                             Text="{Binding ChequeNo, UpdateSourceTrigger=PropertyChanged}" />
-                </StackPanel>
-
-                <TextBlock Text="หมายเหตุ" Style="{StaticResource FieldLabel}" Margin="0,16,0,6" />
-                <TextBox Style="{StaticResource MultilineTextBox}" MinHeight="70"
-                         Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" />
+                    <StackPanel Width="340" Margin="0,0,16,14">
+                        <TextBlock Text="หมายเหตุ" Style="{StaticResource FieldLabel}" />
+                        <TextBox Style="{StaticResource PillTextBox}" Height="40" b:Placeholder.Text="กรอกหมายเหตุ" Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                </WrapPanel>
             </StackPanel>
 
             <ContentControl ContentTemplate="{StaticResource WizardErrorBanner}" Content="{Binding}" />
 
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,26,0,0">
-                <Button Content="ยกเลิก" Style="{StaticResource SecondaryButton}"
-                        MinWidth="110" Height="40" Margin="0,0,10,0"
-                        Command="{Binding CancelCommand}" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,20,0,0">
                 <Button Content="ย้อนกลับ" Style="{StaticResource SecondaryButton}"
-                        MinWidth="110" Height="40" Margin="0,0,10,0"
-                        Command="{Binding BackCommand}"
-                        Visibility="{Binding IsStep1, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}" />
-                <Button Style="{StaticResource PrimaryButton}" MinWidth="130" Height="40"
-                        Command="{Binding NextCommand}">
+                        MinWidth="120" Height="40" Margin="0,0,12,0" Command="{Binding BackCommand}" />
+                <Button Style="{StaticResource PrimaryButton}" MinWidth="120" Height="40" Command="{Binding NextCommand}">
                     <TextBlock>
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
                                 <Setter Property="Text" Value="ถัดไป" />
                                 <Setter Property="Foreground" Value="White" />
                                 <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsStep4}" Value="True">
-                                        <Setter Property="Text" Value="ออกใบเสร็จ" />
+                                    <DataTrigger Binding="{Binding IsStep1}" Value="False">
+                                        <Setter Property="Text" Value="ยืนยัน" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -242,96 +258,67 @@
             <ProgressBar Style="{StaticResource AppProgressRing}" Margin="0,0,0,12"
                          Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
 
-            <!-- ขั้นที่ 1: ยืนยันงวด -->
+            <!-- ขั้นที่ 1: เลือกบ้านที่จะทวงถาม -->
             <StackPanel Visibility="{Binding IsStep1, Converter={StaticResource BoolToVisibility}}">
-                <Border Background="{StaticResource TableHeaderBrush}" CornerRadius="10" Padding="24,20,24,20">
-                    <StackPanel HorizontalAlignment="Center">
-                        <TextBlock Text="งวดที่ระบบจะออกใบแจ้งหนี้ให้" Style="{StaticResource MutedText}"
-                                   HorizontalAlignment="Center" />
-                        <TextBlock Text="{Binding PeriodText}" FontSize="{StaticResource FontSizeXl}"
-                                   FontWeight="Bold" Foreground="{StaticResource DeepBlueBrush}"
-                                   HorizontalAlignment="Center" Margin="0,6,0,0" />
-                    </StackPanel>
-                </Border>
-
-                <Border Background="#FFFFF7E6" BorderBrush="#FFFFD591" BorderThickness="1"
-                        CornerRadius="8" Padding="14,10,14,10" Margin="0,14,0,0"
-                        Visibility="{Binding IsSupplement, Converter={StaticResource BoolToVisibility}}">
-                    <TextBlock TextWrapping="Wrap" Foreground="{StaticResource WarningBrush}"
-                               Text="งวดนี้เป็นการเติมใบแจ้งหนี้ย้อนหลังให้บ้านที่ยังไม่มีใบของงวดล่าสุด ไม่ใช่การออกงวดใหม่" />
-                </Border>
+                <TextBox Style="{StaticResource PillTextBox}" Height="40" Margin="0,0,0,10"
+                         b:Placeholder.Text="ค้นหาลูกบ้าน"
+                         Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" />
+                <CheckBox Style="{StaticResource AppCheckBox}" Content="เลือกทั้งหมด" Margin="0,0,0,8"
+                          IsChecked="{Binding SelectAll}" />
+                <DataGrid Style="{StaticResource AppDataGrid}" Height="420" ItemsSource="{Binding Reminders}">
+                    <DataGrid.Columns>
+                        <DataGridTemplateColumn Width="60">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <CheckBox Style="{StaticResource AppCheckBox}" HorizontalAlignment="Center"
+                                              IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn HeaderStyle="{StaticResource CenterColumnHeader}" Header="ลำดับ" Binding="{Binding No}" Width="80" ElementStyle="{StaticResource CenterCell}" />
+                        <DataGridTextColumn Header="บ้านเลขที่" Binding="{Binding HouseNo}" Width="*" ElementStyle="{StaticResource LeftCell}" />
+                        <DataGridTextColumn Header="ชื่อ-นามสกุล" Binding="{Binding FullName}" Width="2*" ElementStyle="{StaticResource LeftCell}" />
+                        <DataGridTextColumn HeaderStyle="{StaticResource RightColumnHeader}" Header="ยอดค้างชำระ (บาท)" Binding="{Binding DebtTotalText}" Width="1.4*" ElementStyle="{StaticResource NumberCell}" />
+                    </DataGrid.Columns>
+                </DataGrid>
             </StackPanel>
 
             <!-- ขั้นที่ 2: ตรวจรายการ -->
             <StackPanel Visibility="{Binding IsStep2, Converter={StaticResource BoolToVisibility}}">
-                <Border Background="{StaticResource TableHeaderBrush}" CornerRadius="8" Padding="16,10,16,10" Margin="0,0,0,12">
-                    <TextBlock TextWrapping="Wrap" Foreground="{StaticResource DeepBlueBrush}"
-                               Text="ติ๊กเลือกบ้านที่ต้องการคิดค่าทวงถามในงวดนี้ ระบบตั้งต้นให้เฉพาะบ้านที่มีหนี้ค้าง" />
-                </Border>
-
-                <DataGrid Style="{StaticResource AppDataGrid}" MaxHeight="420" ItemsSource="{Binding PreviewItems}">
+                <TextBlock TextWrapping="Wrap" Margin="0,0,0,10" HorizontalAlignment="Center"
+                           Foreground="{StaticResource WarningBrush}"
+                           Text="ออกใบแจ้งหนี้บ้านที่ชำระล่วงหน้าแล้วยังมียอดค้างชำระปีก่อน เพื่อส่งให้ทราบจนกว่าจะชำระ"
+                           Visibility="{Binding IsSupplement, Converter={StaticResource BoolToVisibility}}" />
+                <DataGrid Style="{StaticResource AppDataGrid}" Height="420" ItemsSource="{Binding PreviewItems}">
                     <DataGrid.Columns>
-                        <DataGridTemplateColumn Header="คิดค่าทวงถาม" Width="Auto" MinWidth="135">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
-                                    <CheckBox Style="{StaticResource AppCheckBox}" HorizontalAlignment="Center"
-                                              IsChecked="{Binding ChargeCollectionFee, UpdateSourceTrigger=PropertyChanged}" />
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
-
-                        <DataGridTextColumn Header="บ้านเลขที่" Binding="{Binding HouseNo}" Width="*" MinWidth="110" ElementStyle="{StaticResource LeftCell}" />
-                        <DataGridTextColumn Header="ชื่อ-นามสกุล" Binding="{Binding FullName}" Width="2*" MinWidth="200" ElementStyle="{StaticResource LeftCell}" />
-                        <DataGridTextColumn Header="อัตราส่วน" Binding="{Binding OwnershipRatioText}" Width="Auto" MinWidth="110"
-                                            ElementStyle="{StaticResource NumberCell}" />
-                        <DataGridTextColumn Header="ค่าส่วนกลาง" Binding="{Binding MaintenanceText}" Width="Auto" MinWidth="130"
-                                            ElementStyle="{StaticResource NumberCell}" />
-                        <DataGridTextColumn Header="ค่าปรับ" Binding="{Binding FineText}" Width="Auto" MinWidth="110"
-                                            ElementStyle="{StaticResource NumberCell}" />
-                        <DataGridTextColumn Header="ค่าทวงถาม" Binding="{Binding CollectionText}" Width="Auto" MinWidth="120"
-                                            ElementStyle="{StaticResource NumberCell}" />
-                        <DataGridTextColumn Header="หนี้ค้าง" Binding="{Binding DebtTotalText}" Width="Auto" MinWidth="120"
-                                            ElementStyle="{StaticResource NumberCell}" />
-                        <DataGridTextColumn Header="รวม (บาท)" Binding="{Binding TotalText}" Width="Auto" MinWidth="130"
-                                            ElementStyle="{StaticResource NumberCell}" />
+                        <DataGridTextColumn HeaderStyle="{StaticResource CenterColumnHeader}" Header="ลำดับที่" Binding="{Binding No}" Width="80" ElementStyle="{StaticResource CenterCell}" />
+                        <DataGridTextColumn Header="บ้านเลขที่" Binding="{Binding HouseNo}" Width="*" ElementStyle="{StaticResource LeftCell}" />
+                        <DataGridTextColumn Header="ชื่อ-นามสกุล" Binding="{Binding FullName}" Width="1.8*" ElementStyle="{StaticResource LeftCell}" />
+                        <DataGridTextColumn HeaderStyle="{StaticResource RightColumnHeader}" Header="ค่าส่วนกลาง (บาท)" Binding="{Binding MaintenanceText}" Width="1.3*" ElementStyle="{StaticResource NumberCell}" />
+                        <DataGridTextColumn HeaderStyle="{StaticResource RightColumnHeader}" Header="ค่าเบี้ยปรับ (บาท)" Binding="{Binding FineText}" Width="1.2*" ElementStyle="{StaticResource NumberCell}" />
+                        <DataGridTextColumn HeaderStyle="{StaticResource RightColumnHeader}" Header="ค่าทวงถาม (บาท)" Binding="{Binding CollectionText}" Width="1.2*" ElementStyle="{StaticResource NumberCell}" />
+                        <DataGridTextColumn HeaderStyle="{StaticResource RightColumnHeader}" Header="ยอดค้างชำระ (บาท)" Binding="{Binding DebtTotalText}" Width="1.3*" ElementStyle="{StaticResource NumberCell}" />
+                        <DataGridTextColumn HeaderStyle="{StaticResource RightColumnHeader}" Header="ยอดที่ต้องชำระ (บาท)" Binding="{Binding TotalText}" Width="1.4*" ElementStyle="{StaticResource NumberCell}" />
                     </DataGrid.Columns>
                 </DataGrid>
-
-                <Border Background="{StaticResource TableHeaderBrush}" CornerRadius="8" Padding="16,12,16,12" Margin="0,12,0,0">
-                    <Grid>
-                        <TextBlock FontWeight="SemiBold" Foreground="{StaticResource DeepBlueBrush}">
-                            <Run Text="ทั้งหมด" />
-                            <Run Text="{Binding HouseCount, Mode=OneWay}" />
-                            <Run Text="ใบ" />
-                        </TextBlock>
-                        <TextBlock HorizontalAlignment="Right" FontWeight="Bold" Foreground="{StaticResource DeepBlueBrush}">
-                            <Run Text="{Binding GrandTotalText, Mode=OneWay}" />
-                            <Run Text="บาท" />
-                        </TextBlock>
-                    </Grid>
-                </Border>
+                <TextBlock TextWrapping="Wrap" Text="การออกใบแจ้งหนี้สามารถทำได้เพียงครั้งเดียวเท่านั้น โปรดตรวจสอบความถูกต้องของข้อมูลก่อนดำเนินการต่อ *" Margin="0,10,0,0"
+                           Foreground="{StaticResource DangerBrush}" />
             </StackPanel>
 
             <ContentControl ContentTemplate="{StaticResource WizardErrorBanner}" Content="{Binding}" />
 
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,26,0,0">
-                <Button Content="ยกเลิก" Style="{StaticResource SecondaryButton}"
-                        MinWidth="110" Height="40" Margin="0,0,10,0"
-                        Command="{Binding CancelCommand}" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,22,0,0">
                 <Button Content="ย้อนกลับ" Style="{StaticResource SecondaryButton}"
-                        MinWidth="110" Height="40" Margin="0,0,10,0"
-                        Command="{Binding BackCommand}"
-                        Visibility="{Binding IsStep2, Converter={StaticResource BoolToVisibility}}" />
-                <Button Style="{StaticResource PrimaryButton}" MinWidth="150" Height="40"
-                        Command="{Binding NextCommand}">
+                        MinWidth="120" Height="40" Margin="0,0,12,0" Command="{Binding BackCommand}" />
+                <Button Style="{StaticResource PrimaryButton}" MinWidth="120" Height="40" Command="{Binding NextCommand}">
                     <TextBlock>
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
-                                <Setter Property="Text" Value="ตรวจสอบรายการ" />
+                                <Setter Property="Text" Value="ถัดไป" />
                                 <Setter Property="Foreground" Value="White" />
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsStep2}" Value="True">
-                                        <Setter Property="Text" Value="ออกใบแจ้งหนี้" />
+                                        <Setter Property="Text" Value="ยืนยัน" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -342,6 +329,126 @@
         </StackPanel>
     </DataTemplate>
 
+    <!-- ── เลือกใบแจ้งหนี้ที่จะลดหนี้ ──────────────────────────────────── -->
+    <DataTemplate DataType="{x:Type dlg:ReducePickerDialogViewModel}">
+        <Grid>
+            <!-- ขั้นที่ 1: เลือกใบแจ้งหนี้ -->
+            <StackPanel Margin="40,32,40,32" Visibility="{Binding IsStep1, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="รายการใบแจ้งหนี้" FontSize="{StaticResource FontSizeLg}" Margin="0,0,0,8" />
+
+                <TextBox Style="{StaticResource PillTextBox}" Height="40" Margin="0,0,0,24"
+                         b:Placeholder.Text="ค้นหาใบแจ้งหนี้"
+                         Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" />
+
+                <TextBlock Text="รายการใบแจ้งหนี้" Margin="0,0,0,12" />
+
+                <DataGrid Style="{StaticResource AppDataGrid}" Height="380" HorizontalScrollBarVisibility="Disabled"
+                          ItemsSource="{Binding Rows}" SelectedItem="{Binding Current}">
+                    <DataGrid.Columns>
+                        <DataGridTemplateColumn Width="48">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <RadioButton IsHitTestVisible="False" Focusable="False" HorizontalAlignment="Center"
+                                                 IsChecked="{Binding IsChosen, Mode=OneWay}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="ลำดับที่" Binding="{Binding Number}" Width="70" ElementStyle="{StaticResource CenterCell}" />
+                        <DataGridTextColumn Header="เลขที่ใบแจ้งหนี้" Binding="{Binding InvNo}" Width="1.3*" ElementStyle="{StaticResource LeftCell}" />
+                        <DataGridTextColumn Header="บ้านเลขที่" Binding="{Binding HouseNo}" Width="*" ElementStyle="{StaticResource LeftCell}" />
+                        <DataGridTextColumn Header="ชื่อ-นามสกุล" Binding="{Binding FullName}" Width="1.5*" ElementStyle="{StaticResource LeftCell}" />
+                        <DataGridTextColumn Header="ค่าส่วนกลาง (บาท)" Binding="{Binding AmountDueText}" Width="1.5*" ElementStyle="{StaticResource NumberCell}" />
+                        <DataGridTextColumn Header="ค่าเบี้ยปรับ (บาท)" Binding="{Binding FineText}" Width="1.5*" ElementStyle="{StaticResource NumberCell}" />
+                        <DataGridTextColumn Header="ค่าทวงถาม (บาท)" Binding="{Binding CollectionText}" Width="1.5*" ElementStyle="{StaticResource NumberCell}" />
+                        <DataGridTextColumn Header="ยอดที่ต้องชำระ (บาท)" Binding="{Binding TotalDueText}" Width="1.8*" ElementStyle="{StaticResource NumberCell}" />
+                        <DataGridTextColumn Header="เดือนและปี" Binding="{Binding PeriodText}" Width="*" ElementStyle="{StaticResource CenterCell}" />
+                    </DataGrid.Columns>
+                </DataGrid>
+
+                <ctl:PaginationBar />
+
+                <ContentControl ContentTemplate="{StaticResource WizardErrorBanner}" Content="{Binding}" />
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,18,0,0">
+                    <Button Style="{StaticResource SecondaryButton}" Width="120" Height="40" Margin="0,0,12,0"
+                            Content="ย้อนกลับ" Command="{Binding BackCommand}" />
+                    <Button Style="{StaticResource PrimaryButton}" Width="120" Height="40"
+                            Content="ถัดไป" Command="{Binding NextCommand}" />
+                </StackPanel>
+            </StackPanel>
+
+            <!-- ขั้นที่ 2: หมายเหตุ -->
+            <StackPanel Margin="32,32,32,28" Visibility="{Binding IsStep2, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="การลดหนี้" Style="{StaticResource WizardHeading}" />
+
+                <TextBlock Text="{Binding InvNoLine}" />
+                <TextBlock Text="{Binding NameLine}" />
+                <TextBlock Text="{Binding HouseLine}" />
+                <TextBlock Margin="0,0,0,20">
+                    <Run Text="ยอดเงินที่ชำระ (เดิม) " /><Run Text="{Binding OldTotalText, Mode=OneWay}" FontWeight="Bold" /><Run Text=" บาท" />
+                </TextBlock>
+
+                <DataGrid Style="{StaticResource AppDataGrid}" ItemsSource="{Binding Lines}" HorizontalScrollBarVisibility="Disabled">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="รายการ" Binding="{Binding Name}" Width="55*" ElementStyle="{StaticResource ReduceTextCell}" />
+                        <DataGridTextColumn HeaderStyle="{StaticResource RightColumnHeader}" Header="จำนวนหน่วย" Binding="{Binding Unit}" Width="15*" ElementStyle="{StaticResource ReduceNumberCell}" />
+                        <DataGridTextColumn HeaderStyle="{StaticResource RightColumnHeader}" Header="ราคาต่อหน่วย (บาท)" Binding="{Binding PriceText}" Width="15*" ElementStyle="{StaticResource ReduceNumberCell}" />
+                        <DataGridTextColumn HeaderStyle="{StaticResource RightColumnHeader}" Header="รวมทั้งหมด (บาท)" Binding="{Binding TotalText}" Width="15*" ElementStyle="{StaticResource ReduceNumberCell}" />
+                    </DataGrid.Columns>
+                </DataGrid>
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+                    <TextBlock Text="รวมเงินทั้งสิ้น" FontWeight="SemiBold" Margin="0,0,32,0" />
+                    <TextBlock FontWeight="SemiBold">
+                        <Run Text="{Binding TotalText, Mode=OneWay}" /><Run Text=" บาท" />
+                    </TextBlock>
+                </StackPanel>
+
+                <TextBlock Text="หมายเหตุ" Style="{StaticResource FieldLabel}" Margin="0,24,0,4" />
+                <TextBox Style="{StaticResource PillTextBox}" Height="40" MaxLength="50"
+                         b:Placeholder.Text="กรอกหมายเหตุได้สูงสุด 50 ตัวอักษร"
+                         Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" />
+                <TextBlock Style="{StaticResource FieldErrorText}" Text="{Binding NoteError}"
+                           Visibility="{Binding NoteError, Converter={StaticResource StringToVisibility}}" />
+
+                <TextBlock Text="🔔 กรุณาตรวจสอบยอดก่อนยืนยัน การลดหนี้ไม่สามารถย้อนกลับได้*"
+                           Foreground="{StaticResource DangerBrush}" Margin="0,12,0,0" />
+
+                <ContentControl ContentTemplate="{StaticResource WizardErrorBanner}" Content="{Binding}" />
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,18,0,0">
+                    <Button Style="{StaticResource SecondaryButton}" Width="120" Height="40" Margin="0,0,12,0"
+                            Content="ย้อนกลับ" Command="{Binding BackCommand}" />
+                    <Button Style="{StaticResource PrimaryButton}" Width="120" Height="40"
+                            Content="ยืนยัน" Command="{Binding SubmitReasonCommand}" />
+                </StackPanel>
+            </StackPanel>
+
+            <!-- ขั้นที่ 3: ยืนยัน -->
+            <StackPanel Margin="32,40,32,40" Visibility="{Binding IsStep3, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="ยืนยันการลดหนี้" FontSize="{StaticResource FontSizeXl}" FontWeight="SemiBold"
+                           Foreground="{StaticResource WarningBrush}" HorizontalAlignment="Center" />
+                <TextBlock Text="คุณต้องการลดหนี้รายการนี้ใช่หรือไม่" Style="{StaticResource MutedText}"
+                           HorizontalAlignment="Center" Margin="0,16,0,24" />
+
+                <Image Source="pack://application:,,,/Assets/Images/noti-bell.png" Width="180" Height="180"
+                       RenderOptions.BitmapScalingMode="HighQuality" />
+
+                <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource DangerBrush}"
+                           TextWrapping="Wrap" TextAlignment="Center" Margin="0,16,0,0"
+                           Visibility="{Binding ErrorMessage, Converter={StaticResource StringToVisibility}}" />
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,32,0,0">
+                    <Button Style="{StaticResource SecondaryButton}" Width="120" Height="40" Margin="0,0,12,0"
+                            Content="ย้อนกลับ" Command="{Binding BackCommand}" />
+                    <Button Style="{StaticResource PrimaryButton}" Width="120" Height="40"
+                            Background="{StaticResource WarningBrush}"
+                            Content="ยืนยัน" Command="{Binding ConfirmCommand}" />
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+    </DataTemplate>
+
     <!-- ── ใบแจ้งหนี้ล่วงหน้า ─────────────────────────────────────────────── -->
     <DataTemplate DataType="{x:Type dlg:AdvanceInvoiceDialogViewModel}">
         <StackPanel Margin="36,30,36,30">
@@ -350,102 +457,113 @@
             <ProgressBar Style="{StaticResource AppProgressRing}" Margin="0,0,0,12"
                          Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
 
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="2*" />
-                    <ColumnDefinition Width="20" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
+            <!-- ขั้นที่ 1: เลือกบ้าน -->
+            <StackPanel Visibility="{Binding IsStep1, Converter={StaticResource BoolToVisibility}}">
+                <TextBox Style="{StaticResource PillTextBox}" Height="40" Margin="0,0,0,12"
+                         b:Placeholder.Text="ค้นหาลูกบ้าน"
+                         Text="{Binding ResidentSearch, UpdateSourceTrigger=PropertyChanged}" />
+                <DataGrid Style="{StaticResource AppDataGrid}" Height="300" HorizontalScrollBarVisibility="Disabled"
+                          ItemsSource="{Binding Residents}" SelectedItem="{Binding SelectedResident}">
+                    <DataGrid.Columns>
+                        <DataGridTemplateColumn Header="บ้านเลขที่" Width="*">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <RadioButton Content="{Binding HouseNo}" IsHitTestVisible="False" Focusable="False"
+                                                 IsChecked="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=DataGridRow}, Mode=OneWay}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="ชื่อ-นามสกุล" Binding="{Binding FullName}" Width="2*" ElementStyle="{StaticResource LeftCell}" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </StackPanel>
 
-                <StackPanel Grid.Column="0">
-                    <TextBlock Text="บ้าน" Style="{StaticResource FieldLabel}" />
-                    <ComboBox Style="{StaticResource PillComboBox}" Height="40"
-                              b:Placeholder.Text="เลือกบ้าน"
-                              ItemsSource="{Binding Residents}"
-                              SelectedItem="{Binding SelectedResident}">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock>
-                                    <Run Text="{Binding HouseNo, Mode=OneWay}" />
-                                    <Run Text=" · " />
-                                    <Run Text="{Binding FullName, Mode=OneWay}" />
-                                </TextBlock>
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
+            <!-- ขั้นที่ 2: ปีและเดือน -->
+            <StackPanel Visibility="{Binding IsStep2, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="{Binding ResidentName}" />
+                <TextBlock Text="{Binding ResidentHouse}" Margin="0,2,0,12" />
+                <TextBlock Text="เลือกปี พ.ศ." Style="{StaticResource FieldLabel}" />
+                <ComboBox Style="{StaticResource PillComboBox}" Height="40" Margin="0,0,0,12"
+                          ItemsSource="{Binding AvailableYears}" SelectedItem="{Binding Year}" />
+                <TextBlock Text="เลือกเดือน" Margin="0,0,0,6" />
+                <ItemsControl ItemsSource="{Binding Months}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <CheckBox Style="{StaticResource AppCheckBox}" Margin="0,3,0,3" Content="{Binding MonthTh}"
+                                      IsEnabled="{Binding CanSelect, Mode=OneWay}" IsChecked="{Binding IsSelected}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+
+            <!-- ขั้นที่ 3: สรุปยอดและการชำระเงิน -->
+            <StackPanel Visibility="{Binding IsStep3, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="{Binding ResidentName}" />
+                <TextBlock Text="{Binding ResidentHouse}" Margin="0,2,0,8" />
+                <TextBlock Text="รายการชำระเงิน" Margin="0,0,0,6" />
+
+                <DataGrid Style="{StaticResource AppDataGrid}" ItemsSource="{Binding SummaryRows}">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="รายการ" Binding="{Binding Months}" Width="2.4*" ElementStyle="{StaticResource LeftCell}" />
+                        <DataGridTextColumn HeaderStyle="{StaticResource RightColumnHeader}" Header="จำนวนหน่วย" Binding="{Binding Units}" Width="*" ElementStyle="{StaticResource NumberCell}" />
+                        <DataGridTextColumn HeaderStyle="{StaticResource RightColumnHeader}" Header="ราคาต่อหน่วย (บาท)" Binding="{Binding PricePerUnit, StringFormat={}{0:#,##0.00}}" Width="1.4*" ElementStyle="{StaticResource NumberCell}" />
+                        <DataGridTextColumn HeaderStyle="{StaticResource RightColumnHeader}" Header="รวมทั้งหมด (บาท)" Binding="{Binding Total, StringFormat={}{0:#,##0.00}}" Width="1.4*" ElementStyle="{StaticResource NumberCell}" />
+                    </DataGrid.Columns>
+                </DataGrid>
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,16,14">
+                    <TextBlock Text="รวม" FontWeight="SemiBold" Margin="0,0,32,0" />
+                    <TextBlock Text="{Binding TotalText}" FontWeight="Bold" Foreground="{StaticResource DeepBlueBrush}" />
                 </StackPanel>
 
-                <StackPanel Grid.Column="2">
-                    <TextBlock Text="ปี (พ.ศ.)" Style="{StaticResource FieldLabel}" />
-                    <ComboBox Style="{StaticResource PillComboBox}" Height="40"
-                              ItemsSource="{Binding AvailableYears}"
-                              SelectedItem="{Binding Year}" />
-                </StackPanel>
-            </Grid>
-
-            <TextBlock Text="เลือกเดือน" Style="{StaticResource FieldLabel}" Margin="0,18,0,8" />
-            <ItemsControl ItemsSource="{Binding Months}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <WrapPanel Orientation="Horizontal" />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <CheckBox Style="{StaticResource AppCheckBox}" Width="130" Margin="0,0,8,10"
-                                  Content="{Binding MonthTh}"
-                                  IsEnabled="{Binding CanSelect}"
-                                  IsChecked="{Binding IsSelected}" />
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-
-            <Border Background="{StaticResource TableHeaderBrush}" CornerRadius="8" Padding="16,12,16,12" Margin="0,8,0,0"
-                    Visibility="{Binding PreviewLabel, Converter={StaticResource StringToVisibility}}">
-                <StackPanel>
-                    <TextBlock Text="{Binding PreviewLabel}" Foreground="{StaticResource DeepBlueBrush}" TextWrapping="Wrap" />
-                    <TextBlock Margin="0,6,0,0" FontWeight="Bold" Foreground="{StaticResource DeepBlueBrush}">
-                        <Run Text="รวม" />
-                        <Run Text="{Binding PreviewTotalText, Mode=OneWay}" />
-                        <Run Text="บาท" />
-                    </TextBlock>
-                </StackPanel>
-            </Border>
-
-            <Grid Margin="0,18,0,0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="20" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-
-                <StackPanel Grid.Column="0">
-                    <TextBlock Text="วิธีการชำระเงิน" Style="{StaticResource FieldLabel}" />
-                    <ComboBox Style="{StaticResource PillComboBox}" Height="40"
-                              ItemsSource="{Binding PaymentMethods}"
-                              ItemTemplate="{StaticResource NameItemTemplate}"
-                              SelectedItem="{Binding SelectedMethod}" />
-                </StackPanel>
-
-                <StackPanel Grid.Column="2">
-                    <TextBlock Text="วันที่ออกเอกสาร" Style="{StaticResource FieldLabel}" />
-                    <ctl:ThaiDatePicker SelectedDate="{Binding IssueDate}" />
-                </StackPanel>
-            </Grid>
-
-            <TextBlock Text="หมายเหตุ" Style="{StaticResource FieldLabel}" Margin="0,18,0,6" />
-            <TextBox Style="{StaticResource MultilineTextBox}" MinHeight="70"
-                     Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" />
+                <WrapPanel>
+                    <StackPanel Width="340" Margin="0,0,16,14">
+                        <TextBlock Text="วิธีการชำระเงิน *" Style="{StaticResource FieldLabel}" />
+                        <ComboBox Style="{StaticResource PillComboBox}" Height="40" b:Placeholder.Text="เลือกวิธีการชำระเงิน" ItemsSource="{Binding PaymentMethods}" ItemTemplate="{StaticResource NameItemTemplate}" SelectedItem="{Binding SelectedMethod}" />
+                    </StackPanel>
+                    <StackPanel Width="340" Margin="0,0,16,14">
+                        <TextBlock Text="จำนวนเงินที่จ่าย (บาท) *" Style="{StaticResource FieldLabel}" />
+                        <TextBox Style="{StaticResource PillTextBox}" Height="40" IsEnabled="False" Text="{Binding TotalText, Mode=OneWay}" />
+                    </StackPanel>
+                    <StackPanel Width="340" Margin="0,0,16,14" Visibility="{Binding NeedsChequeNo, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="เลขที่เช็ค *" Style="{StaticResource FieldLabel}" />
+                        <TextBox Style="{StaticResource PillTextBox}" Height="40" b:Placeholder.Text="กรอกเลขที่เช็ค" Text="{Binding ChequeNo, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                    <StackPanel Width="340" Margin="0,0,16,14" Visibility="{Binding NeedsBankName, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="ธนาคาร *" Style="{StaticResource FieldLabel}" />
+                        <ComboBox Style="{StaticResource PillComboBox}" Height="40" b:Placeholder.Text="เลือกธนาคาร" ItemsSource="{Binding Banks}" SelectedItem="{Binding BankName}" />
+                    </StackPanel>
+                    <StackPanel Width="340" Margin="0,0,16,14">
+                        <TextBlock Text="วันที่ชำระเงิน *" Style="{StaticResource FieldLabel}" />
+                        <ctl:ThaiDatePicker SelectedDate="{Binding IssueDate}" />
+                    </StackPanel>
+                    <StackPanel Width="340" Margin="0,0,16,14">
+                        <TextBlock Text="หมายเหตุ" Style="{StaticResource FieldLabel}" />
+                        <TextBox Style="{StaticResource PillTextBox}" Height="40" b:Placeholder.Text="กรอกหมายเหตุ" Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                </WrapPanel>
+            </StackPanel>
 
             <ContentControl ContentTemplate="{StaticResource WizardErrorBanner}" Content="{Binding}" />
 
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,26,0,0">
-                <Button Content="ยกเลิก" Style="{StaticResource SecondaryButton}"
-                        MinWidth="110" Height="40" Margin="0,0,10,0"
-                        Command="{Binding CancelCommand}" />
-                <Button Content="ออกใบแจ้งหนี้ล่วงหน้า" Style="{StaticResource PrimaryButton}"
-                        MinWidth="180" Height="40"
-                        Command="{Binding SubmitCommand}" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,20,0,0">
+                <Button Content="ย้อนกลับ" Style="{StaticResource SecondaryButton}"
+                        MinWidth="120" Height="40" Margin="0,0,12,0" Command="{Binding BackCommand}" />
+                <Button Style="{StaticResource PrimaryButton}" MinWidth="120" Height="40" Command="{Binding NextCommand}">
+                    <TextBlock>
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Text" Value="ยืนยัน" />
+                                <Setter Property="Foreground" Value="White" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsStep2}" Value="True">
+                                        <Setter Property="Text" Value="ถัดไป" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Button>
             </StackPanel>
         </StackPanel>
     </DataTemplate>
@@ -458,139 +576,152 @@
             <ProgressBar Style="{StaticResource AppProgressRing}" Margin="0,0,0,12"
                          Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
 
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="2*" />
-                    <ColumnDefinition Width="20" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="20" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
+            <!-- ขั้นที่ 1: เลือกบ้าน -->
+            <StackPanel Visibility="{Binding IsStep1, Converter={StaticResource BoolToVisibility}}">
+                <TextBox Style="{StaticResource PillTextBox}" Height="40" Margin="0,0,0,12"
+                         b:Placeholder.Text="ค้นหาลูกบ้าน"
+                         Text="{Binding ResidentSearch, UpdateSourceTrigger=PropertyChanged}" />
+                <DataGrid Style="{StaticResource AppDataGrid}" Height="300" HorizontalScrollBarVisibility="Disabled"
+                          ItemsSource="{Binding Residents}" SelectedItem="{Binding SelectedResident}">
+                    <DataGrid.Columns>
+                        <DataGridTemplateColumn Header="บ้านเลขที่" Width="*">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <RadioButton Content="{Binding HouseNo}" IsHitTestVisible="False" Focusable="False"
+                                                 IsChecked="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=DataGridRow}, Mode=OneWay}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="ชื่อ-นามสกุล" Binding="{Binding FullName}" Width="2*" ElementStyle="{StaticResource LeftCell}" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </StackPanel>
 
-                <StackPanel Grid.Column="0">
-                    <TextBlock Text="บ้าน" Style="{StaticResource FieldLabel}" />
-                    <ComboBox Style="{StaticResource PillComboBox}" Height="40"
-                              b:Placeholder.Text="เลือกบ้าน"
-                              ItemsSource="{Binding Residents}"
-                              SelectedItem="{Binding SelectedResident}">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock>
-                                    <Run Text="{Binding HouseNo, Mode=OneWay}" />
-                                    <Run Text=" · " />
-                                    <Run Text="{Binding FullName, Mode=OneWay}" />
-                                </TextBlock>
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
-                </StackPanel>
-
-                <StackPanel Grid.Column="2">
-                    <TextBlock Text="วิธีการชำระเงิน" Style="{StaticResource FieldLabel}" />
-                    <ComboBox Style="{StaticResource PillComboBox}" Height="40"
-                              ItemsSource="{Binding PaymentMethods}"
-                              ItemTemplate="{StaticResource NameItemTemplate}"
-                              SelectedItem="{Binding SelectedMethod}" />
-                </StackPanel>
-
-                <StackPanel Grid.Column="4">
-                    <TextBlock Text="วันที่ออกเอกสาร" Style="{StaticResource FieldLabel}" />
-                    <ctl:ThaiDatePicker SelectedDate="{Binding IssueDate}" />
-                </StackPanel>
-            </Grid>
-
-            <Grid Margin="0,16,0,0">
-                <TextBlock Text="รายการ" Style="{StaticResource FieldLabel}" />
-                <Button Style="{StaticResource LinkButton}" Content="+ เพิ่มบรรทัด"
-                        Foreground="{StaticResource ActionGreenBrush}"
-                        HorizontalAlignment="Right"
-                        Command="{Binding AddItemCommand}" />
-            </Grid>
-
-            <ItemsControl ItemsSource="{Binding Items}">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <Grid Margin="0,0,0,10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="3*" />
-                                <ColumnDefinition Width="10" />
-                                <ColumnDefinition Width="90" />
-                                <ColumnDefinition Width="10" />
-                                <ColumnDefinition Width="130" />
-                                <ColumnDefinition Width="10" />
-                                <ColumnDefinition Width="130" />
-                                <ColumnDefinition Width="40" />
-                            </Grid.ColumnDefinitions>
-
-                            <TextBox Grid.Column="0" Style="{StaticResource PillTextBox}" Height="40"
-                                     b:Placeholder.Text="รายละเอียด"
-                                     Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" />
-
-                            <TextBox Grid.Column="2" Style="{StaticResource PillTextBox}" Height="40"
-                                     b:Placeholder.Text="จำนวน"
-                                     Text="{Binding Quantity, UpdateSourceTrigger=PropertyChanged}" />
-
-                            <TextBox Grid.Column="4" Style="{StaticResource PillTextBox}" Height="40"
-                                     b:Placeholder.Text="ราคาต่อหน่วย"
-                                     Text="{Binding UnitPrice, UpdateSourceTrigger=PropertyChanged}" />
-
-                            <Border Grid.Column="6" Background="{StaticResource TableHeaderBrush}"
-                                    CornerRadius="20" Height="40">
-                                <TextBlock Text="{Binding TotalText}" VerticalAlignment="Center"
-                                           HorizontalAlignment="Right" Margin="0,0,14,0"
-                                           Foreground="{StaticResource DeepBlueBrush}" FontWeight="Medium" />
-                            </Border>
-
-                            <Button Grid.Column="7" Style="{StaticResource IconButton}" ToolTip="ลบบรรทัดนี้"
-                                    Command="{Binding DataContext.RemoveItemCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                    CommandParameter="{Binding}">
-                                <Path Style="{StaticResource IconPath}" Data="{StaticResource IconClose}"
-                                      Stroke="{StaticResource DangerBrush}" Width="14" Height="14" />
-                            </Button>
-                        </Grid>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-
-            <Border Background="{StaticResource TableHeaderBrush}" CornerRadius="8" Padding="16,12,16,12" Margin="0,6,0,0">
-                <Grid>
-                    <TextBlock Text="ยอดรวม" FontWeight="SemiBold" Foreground="{StaticResource DeepBlueBrush}" />
-                    <TextBlock HorizontalAlignment="Right" FontWeight="Bold" Foreground="{StaticResource DeepBlueBrush}">
-                        <Run Text="{Binding GrandTotalText, Mode=OneWay}" />
-                        <Run Text="บาท" />
-                    </TextBlock>
+            <!-- ขั้นที่ 2: รายการรายรับ -->
+            <StackPanel Visibility="{Binding IsStep2, Converter={StaticResource BoolToVisibility}}">
+                <Grid Margin="0,0,0,10">
+                    <TextBlock Text="{Binding ResidentHouse}" VerticalAlignment="Center" />
+                    <Button Style="{StaticResource LinkButton}" Content="{Binding AddItemText}"
+                            Foreground="{StaticResource ActionGreenBrush}" HorizontalAlignment="Right"
+                            Command="{Binding AddItemCommand}" />
                 </Grid>
-            </Border>
 
-            <StackPanel Margin="0,16,0,0"
-                        Visibility="{Binding NeedsBankName, Converter={StaticResource BoolToVisibility}}">
-                <TextBlock Text="ธนาคาร" Style="{StaticResource FieldLabel}" />
-                <TextBox Style="{StaticResource PillTextBox}" Height="40"
-                         b:Placeholder.Text="กรอกชื่อธนาคาร"
-                         Text="{Binding BankName, UpdateSourceTrigger=PropertyChanged}" />
+                <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding Items}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,0,0,14">
+                                    <Grid Margin="0,0,0,6">
+                                        <TextBlock FontWeight="Medium">
+                                            <Run Text="รายการที่" />
+                                            <Run Text="{Binding No, Mode=OneWay}" />
+                                        </TextBlock>
+                                        <Button Style="{StaticResource IconButton}" ToolTip="ลบรายการนี้" HorizontalAlignment="Right"
+                                                Command="{Binding DataContext.RemoveItemCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                CommandParameter="{Binding}">
+                                            <Path Style="{StaticResource IconPath}" Data="{StaticResource IconClose}"
+                                                  Stroke="{StaticResource DangerBrush}" Width="12" Height="12" />
+                                        </Button>
+                                    </Grid>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="2*" />
+                                            <ColumnDefinition Width="10" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="10" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="รายการรายรับ *" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Style="{StaticResource PillTextBox}" Height="40" b:Placeholder.Text="กรอกชื่อรายการค่าใช้จ่าย"
+                                             Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="จำนวนหน่วย *" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Style="{StaticResource PillTextBox}" Height="40" b:Placeholder.Text="กรอกจำนวน"
+                                             Text="{Binding Quantity, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="4">
+                                    <TextBlock Text="ราคาต่อหน่วย (บาท) *" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Style="{StaticResource PillTextBox}" Height="40" b:Placeholder.Text="กรอกราคาต่อหน่วย"
+                                             Text="{Binding UnitPrice, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
             </StackPanel>
 
-            <StackPanel Margin="0,16,0,0"
-                        Visibility="{Binding NeedsChequeNo, Converter={StaticResource BoolToVisibility}}">
-                <TextBlock Text="เลขที่เช็ค" Style="{StaticResource FieldLabel}" />
-                <TextBox Style="{StaticResource PillTextBox}" Height="40"
-                         b:Placeholder.Text="กรอกเลขที่เช็ค"
-                         Text="{Binding ChequeNo, UpdateSourceTrigger=PropertyChanged}" />
-            </StackPanel>
+            <!-- ขั้นที่ 3: สรุปยอดและวิธีชำระเงิน -->
+            <StackPanel Visibility="{Binding IsStep3, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="{Binding ResidentName}" />
+                <TextBlock Text="{Binding ResidentHouse}" Margin="0,2,0,8" />
+                <TextBlock Text="รายการชำระเงิน" FontWeight="Medium" Margin="0,0,0,6" />
 
-            <TextBlock Text="หมายเหตุ" Style="{StaticResource FieldLabel}" Margin="0,16,0,6" />
-            <TextBox Style="{StaticResource MultilineTextBox}" MinHeight="70"
-                     Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" />
+                <DataGrid Style="{StaticResource AppDataGrid}" MaxHeight="220" ItemsSource="{Binding Items}">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="รายการ" Binding="{Binding Description}" Width="2*" ElementStyle="{StaticResource LeftCell}" />
+                        <DataGridTextColumn HeaderStyle="{StaticResource RightColumnHeader}" Header="จำนวนหน่วย" Binding="{Binding Quantity}" Width="*" ElementStyle="{StaticResource NumberCell}" />
+                        <DataGridTextColumn HeaderStyle="{StaticResource RightColumnHeader}" Header="ราคาต่อหน่วย (บาท)" Binding="{Binding UnitPriceText}" Width="1.4*" ElementStyle="{StaticResource NumberCell}" />
+                        <DataGridTextColumn HeaderStyle="{StaticResource RightColumnHeader}" Header="รวมทั้งหมด (บาท)" Binding="{Binding TotalText}" Width="1.4*" ElementStyle="{StaticResource NumberCell}" />
+                    </DataGrid.Columns>
+                </DataGrid>
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,16,14">
+                    <TextBlock Text="รวมเงินทั้งสิ้น" FontWeight="SemiBold" Margin="0,0,32,0" />
+                    <TextBlock Text="{Binding GrandTotalText}" FontWeight="Bold" Foreground="{StaticResource DeepBlueBrush}" />
+                </StackPanel>
+
+                <WrapPanel>
+                    <StackPanel Width="340" Margin="0,0,16,14">
+                        <TextBlock Text="วิธีการชำระเงิน *" Style="{StaticResource FieldLabel}" />
+                        <ComboBox Style="{StaticResource PillComboBox}" Height="40" b:Placeholder.Text="เลือกวิธีการชำระเงิน" ItemsSource="{Binding PaymentMethods}" ItemTemplate="{StaticResource NameItemTemplate}" SelectedItem="{Binding SelectedMethod}" />
+                    </StackPanel>
+                    <StackPanel Width="340" Margin="0,0,16,14">
+                        <TextBlock Text="จำนวนเงินที่จ่าย (บาท) *" Style="{StaticResource FieldLabel}" />
+                        <TextBox Style="{StaticResource PillTextBox}" Height="40" IsEnabled="False" Text="{Binding GrandTotalText, Mode=OneWay}" />
+                    </StackPanel>
+                    <StackPanel Width="340" Margin="0,0,16,14" Visibility="{Binding NeedsChequeNo, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="เลขที่เช็ค *" Style="{StaticResource FieldLabel}" />
+                        <TextBox Style="{StaticResource PillTextBox}" Height="40" b:Placeholder.Text="กรอกเลขที่เช็ค" Text="{Binding ChequeNo, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                    <StackPanel Width="340" Margin="0,0,16,14" Visibility="{Binding NeedsBankName, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="ธนาคาร *" Style="{StaticResource FieldLabel}" />
+                        <ComboBox Style="{StaticResource PillComboBox}" Height="40" b:Placeholder.Text="เลือกธนาคาร" ItemsSource="{Binding Banks}" SelectedItem="{Binding BankName}" />
+                    </StackPanel>
+                    <StackPanel Width="340" Margin="0,0,16,14">
+                        <TextBlock Text="วันที่ชำระเงิน *" Style="{StaticResource FieldLabel}" />
+                        <ctl:ThaiDatePicker SelectedDate="{Binding IssueDate}" />
+                    </StackPanel>
+                    <StackPanel Width="340" Margin="0,0,16,14">
+                        <TextBlock Text="หมายเหตุ" Style="{StaticResource FieldLabel}" />
+                        <TextBox Style="{StaticResource PillTextBox}" Height="40" b:Placeholder.Text="กรอกหมายเหตุ" Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                </WrapPanel>
+            </StackPanel>
 
             <ContentControl ContentTemplate="{StaticResource WizardErrorBanner}" Content="{Binding}" />
 
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,26,0,0">
-                <Button Content="ยกเลิก" Style="{StaticResource SecondaryButton}"
-                        MinWidth="110" Height="40" Margin="0,0,10,0"
-                        Command="{Binding CancelCommand}" />
-                <Button Content="บันทึก" Style="{StaticResource PrimaryButton}"
-                        MinWidth="130" Height="40"
-                        Command="{Binding SubmitCommand}" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,20,0,0">
+                <Button Content="ย้อนกลับ" Style="{StaticResource SecondaryButton}"
+                        MinWidth="120" Height="40" Margin="0,0,12,0" Command="{Binding BackCommand}" />
+                <Button Style="{StaticResource PrimaryButton}" MinWidth="120" Height="40" Command="{Binding NextCommand}">
+                    <TextBlock>
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Text" Value="ถัดไป" />
+                                <Setter Property="Foreground" Value="White" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsStep1}" Value="False">
+                                        <Setter Property="Text" Value="ยืนยัน" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Button>
             </StackPanel>
         </StackPanel>
     </DataTemplate>

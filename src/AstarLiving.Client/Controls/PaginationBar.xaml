@@ -112,10 +112,5 @@
                 IsEnabled="{Binding HasNextPage}"
                 ToolTip="หน้าถัดไป" />
 
-        <TextBlock VerticalAlignment="Center" Margin="16,0,0,0" Style="{StaticResource MutedText}">
-            <Run Text="ทั้งหมด" />
-            <Run Text="{Binding TotalItems, Mode=OneWay, StringFormat={}{0:#,##0}}" />
-            <Run Text="รายการ" />
-        </TextBlock>
     </StackPanel>
 </UserControl>

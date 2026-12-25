@@ -77,7 +77,7 @@
     <CornerRadius x:Key="CardRadius">12</CornerRadius>
     <CornerRadius x:Key="ModalRadius">20</CornerRadius>
 
-    <Thickness x:Key="TableCellPadding">16,12,16,12</Thickness>
+    <Thickness x:Key="TableCellPadding">16,7,16,7</Thickness>
     <Thickness x:Key="InputPadding">14,0,14,0</Thickness>
     <Thickness x:Key="PageContentPadding">24,16,24,16</Thickness>
 

@@ -88,9 +88,14 @@
                         <Border Background="{TemplateBinding Background}"
                                 BorderBrush="{StaticResource BorderBrush}"
                                 BorderThickness="0,0,0,1">
-                            <ContentPresenter Margin="{TemplateBinding Padding}"
-                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                              VerticalAlignment="Center" />
+                            <StackPanel Orientation="Horizontal"
+                                        Margin="{TemplateBinding Padding}"
+                                        HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                        VerticalAlignment="Center">
+                                <ContentPresenter VerticalAlignment="Center" />
+                                <TextBlock x:Name="SortGlyph" Text="↕" Margin="8,0,0,0" Opacity="0.4"
+                                           VerticalAlignment="Center" Visibility="Collapsed" />
+                            </StackPanel>
                         </Border>
                         <Thumb x:Name="PART_RightHeaderGripper"
                                HorizontalAlignment="Right"
@@ -98,6 +103,20 @@
                                Cursor="SizeWE"
                                Opacity="0" />
                     </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="CanUserSort" Value="True">
+                            <Setter TargetName="SortGlyph" Property="Visibility" Value="Visible" />
+                            <Setter Property="Cursor" Value="Hand" />
+                        </Trigger>
+                        <Trigger Property="SortDirection" Value="Ascending">
+                            <Setter TargetName="SortGlyph" Property="Text" Value="↑" />
+                            <Setter TargetName="SortGlyph" Property="Opacity" Value="1" />
+                        </Trigger>
+                        <Trigger Property="SortDirection" Value="Descending">
+                            <Setter TargetName="SortGlyph" Property="Text" Value="↓" />
+                            <Setter TargetName="SortGlyph" Property="Opacity" Value="1" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -118,7 +137,17 @@
         </Style.Triggers>
     </Style>
 
+    <Style x:Key="RightColumnHeader" TargetType="DataGridColumnHeader" BasedOn="{StaticResource AppColumnHeader}">
+        <Setter Property="HorizontalContentAlignment" Value="Right" />
+    </Style>
+
+    <Style x:Key="CenterColumnHeader" TargetType="DataGridColumnHeader" BasedOn="{StaticResource AppColumnHeader}">
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
+
     <Style x:Key="AppCell" TargetType="DataGridCell">
+        <!-- ให้เนื้อช่องกินเต็มความกว้าง ไม่งั้นการจัดชิดขวาหรือกึ่งกลางของแต่ละคอลัมน์ไม่ทำงาน -->
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Padding" Value="{StaticResource TableCellPadding}" />
@@ -155,6 +184,7 @@
         <Setter Property="CanUserDeleteRows" Value="False" />
         <Setter Property="CanUserResizeRows" Value="False" />
         <Setter Property="CanUserSortColumns" Value="False" />
+        <Setter Property="CanUserReorderColumns" Value="False" />
         <Setter Property="IsReadOnly" Value="True" />
         <Setter Property="SelectionMode" Value="Single" />
         <Setter Property="SelectionUnit" Value="FullRow" />
@@ -231,24 +261,28 @@
         ผูกกับค่า bool ตรง ๆ จึงใช้กับคอลัมน์ active ของทุกตารางได้เลย
     -->
     <DataTemplate x:Key="ActiveStatusPill">
-        <Border CornerRadius="12" Padding="14,3,14,3" HorizontalAlignment="Center">
+        <Border CornerRadius="12" Padding="10,2,12,2" HorizontalAlignment="Center" BorderThickness="1">
             <Border.Style>
                 <Style TargetType="Border">
-                    <Setter Property="Background" Value="#FFCDCDCD" />
+                    <Setter Property="Background" Value="#FFFAFAFA" />
+                    <Setter Property="BorderBrush" Value="#FFD9D9D9" />
                     <Style.Triggers>
                         <DataTrigger Binding="{Binding}" Value="True">
-                            <Setter Property="Background" Value="#FF22C55E" />
+                            <Setter Property="Background" Value="#FFF6FFED" />
+                            <Setter Property="BorderBrush" Value="#FFB7EB8F" />
                         </DataTrigger>
                     </Style.Triggers>
                 </Style>
             </Border.Style>
-            <TextBlock Foreground="White" FontWeight="Medium" FontSize="{StaticResource FontSizeSm}">
+            <TextBlock FontSize="{StaticResource FontSizeSm}">
                 <TextBlock.Style>
                     <Style TargetType="TextBlock">
-                        <Setter Property="Text" Value="ไม่ใช้งาน" />
+                        <Setter Property="Text" Value="● ปิดการใช้งาน" />
+                        <Setter Property="Foreground" Value="#FF8C8C8C" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding}" Value="True">
-                                <Setter Property="Text" Value="ใช้งาน" />
+                                <Setter Property="Text" Value="● กำลังใช้งาน" />
+                                <Setter Property="Foreground" Value="#FF389E0D" />
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>

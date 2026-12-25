@@ -9,94 +9,70 @@
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=pages:InvoicePageViewModel}">
 
-    <ctl:ListPageShell SearchPlaceholder="ค้นหาบ้านเลขที่"
-                       CreateText="ออกใบแจ้งหนี้"
-                       EmptyMessage="ยังไม่มีใบแจ้งหนี้">
+    <ctl:ListPageShell ShowSearch="False" CreateText="ออกใบแจ้งหนี้" EmptyMessage="ไม่มีข้อมูล">
+
+        <ctl:ListPageShell.Toolbar>
+            <StackPanel Orientation="Horizontal">
+                <!-- คำสั่งที่ทำกับทั้งงวด (มีเฉพาะโปรแกรมนี้) ใช้เดือนและปีจากตัวกรองที่ค้นหาแล้ว -->
+                <Button Style="{StaticResource SecondaryButton}" Height="40" MinWidth="140" Margin="0,0,10,0"
+                        Content="ใบแจ้งหนี้ล่วงหน้า" Command="{Binding CreateAdvanceCommand}" />
+                <Button Style="{StaticResource SecondaryButton}" Height="40" MinWidth="130" Margin="0,0,10,0"
+                        Content="พิมพ์ทั้งงวด" Command="{Binding PrintPeriodCommand}" />
+                <Button Style="{StaticResource DangerButton}" Height="40" MinWidth="120" Margin="0,0,10,0"
+                        Content="ลบทั้งงวด" Command="{Binding DeletePeriodCommand}" />
+            </StackPanel>
+        </ctl:ListPageShell.Toolbar>
 
         <ctl:ListPageShell.Filters>
-            <StackPanel Orientation="Horizontal">
-                <StackPanel Margin="0,0,12,0">
-                    <TextBlock Text="ปี (พ.ศ.)" Style="{StaticResource FieldLabel}" />
-                    <ComboBox Style="{StaticResource PillComboBox}" Width="130"
-                              b:Placeholder.Text="ทุกปี"
-                              ItemsSource="{Binding AvailableYears}"
-                              SelectedItem="{Binding FilterYear}" />
-                </StackPanel>
-
-                <StackPanel Margin="0,0,12,0">
-                    <TextBlock Text="เดือน" Style="{StaticResource FieldLabel}" />
-                    <ComboBox Style="{StaticResource PillComboBox}" Width="160"
-                              b:Placeholder.Text="ทุกเดือน"
-                              ItemsSource="{Binding Months}"
-                              SelectedItem="{Binding FilterMonth}" />
-                </StackPanel>
-
-                <!-- คำสั่งที่ทำกับทั้งงวด ต้องเลือกเดือนและปีก่อนจึงจะใช้ได้ -->
-                <Button Style="{StaticResource SecondaryButton}" Height="38" MinWidth="140"
-                        VerticalAlignment="Bottom" Margin="0,0,10,1"
-                        Content="ใบแจ้งหนี้ล่วงหน้า"
-                        Command="{Binding CreateAdvanceCommand}" />
-
-                <Button Style="{StaticResource SecondaryButton}" Height="38" MinWidth="130"
-                        VerticalAlignment="Bottom" Margin="0,0,10,1"
-                        Content="พิมพ์ทั้งงวด"
-                        Command="{Binding PrintPeriodCommand}" />
-
-                <Button Style="{StaticResource DangerButton}" Height="38" MinWidth="120"
-                        VerticalAlignment="Bottom" Margin="0,0,0,1"
-                        Content="ลบทั้งงวด"
-                        Command="{Binding DeletePeriodCommand}" />
-            </StackPanel>
+            <ctl:FilterPanel Fields="house,invoice;year,month" />
         </ctl:ListPageShell.Filters>
 
         <ctl:ListPageShell.Table>
-            <DataGrid Style="{StaticResource AppDataGrid}" ItemsSource="{Binding Items}">
+            <DataGrid Style="{StaticResource AppDataGrid}" ItemsSource="{Binding Items}"
+                      CanUserSortColumns="True" b:ServerSort.Command="{Binding SortByCommand}">
                 <DataGrid.Columns>
                     <!-- เลขลำดับนับต่อเนื่องข้ามหน้า เหมือนระบบเดิม -->
-                    <DataGridTemplateColumn Header="ลำดับ" Width="Auto" MinWidth="88">
+                    <DataGridTemplateColumn HeaderStyle="{StaticResource CenterColumnHeader}" Header="ลำดับ" Width="88" CanUserSort="False">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <TextBlock HorizontalAlignment="Center">
                                     <TextBlock.Text>
                                         <MultiBinding Converter="{StaticResource RowNumber}">
                                             <Binding />
-                                            <Binding Path="DataContext.Items"
-                                                     RelativeSource="{RelativeSource AncestorType=UserControl}" />
-                                            <Binding Path="DataContext.Page"
-                                                     RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                            <Binding Path="DataContext.Items" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                            <Binding Path="DataContext.Page" RelativeSource="{RelativeSource AncestorType=UserControl}" />
                                         </MultiBinding>
                                     </TextBlock.Text>
                                 </TextBlock>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTextColumn Header="เลขที่ใบแจ้งหนี้" Binding="{Binding InvNo}" Width="1.4*" MinWidth="160" ElementStyle="{StaticResource LeftCell}" />
-                    <DataGridTextColumn Header="บ้านเลขที่" Binding="{Binding HouseNo}" Width="*" MinWidth="110" ElementStyle="{StaticResource LeftCell}" />
-                    <DataGridTextColumn Header="ชื่อ-นามสกุล" Binding="{Binding FullName}" Width="2*" MinWidth="200" ElementStyle="{StaticResource LeftCell}" />
-                    <DataGridTextColumn Header="งวด" Binding="{Binding PeriodText}" Width="*" MinWidth="95" ElementStyle="{StaticResource LeftCell}" />
-                    <DataGridTextColumn Header="ประเภท" Binding="{Binding KindText}" Width="Auto" MinWidth="100"
-                                        ElementStyle="{StaticResource CenterCell}" />
-                    <DataGridTextColumn Header="ค่าส่วนกลาง (บาท)" Binding="{Binding AmountDueText}" Width="Auto" MinWidth="160"
-                                        ElementStyle="{StaticResource NumberCell}" />
-                    <DataGridTextColumn Header="ค่าปรับ (บาท)" Binding="{Binding FineText}" Width="Auto" MinWidth="131"
-                                        ElementStyle="{StaticResource NumberCell}" />
-                    <DataGridTextColumn Header="ค่าทวงถาม (บาท)" Binding="{Binding CollectionFeeText}" Width="Auto" MinWidth="153"
-                                        ElementStyle="{StaticResource NumberCell}" />
-                    <DataGridTextColumn Header="ยอดรวม (บาท)" Binding="{Binding TotalDueText}" Width="Auto" MinWidth="140"
-                                        ElementStyle="{StaticResource NumberCell}" />
-                    <DataGridTextColumn Header="สถานะ" Binding="{Binding StatusText}" Width="Auto" MinWidth="120"
-                                        ElementStyle="{StaticResource CenterCell}" />
-
-                    <DataGridTemplateColumn Header="" Width="80" MinWidth="80">
+                    <DataGridTextColumn Header="เลขที่ใบแจ้งหนี้" Binding="{Binding InvNo}" Width="200" SortMemberPath="inv_no" ElementStyle="{StaticResource LeftCell}" />
+                    <DataGridTextColumn Header="บ้านเลขที่" Binding="{Binding HouseNo}" Width="140" SortMemberPath="house_no" ElementStyle="{StaticResource LeftCell}" />
+                    <DataGridTextColumn Header="ชื่อ-นามสกุล" Binding="{Binding FullName}" Width="*" CanUserSort="False" ElementStyle="{StaticResource LeftCell}" />
+                    <DataGridTextColumn HeaderStyle="{StaticResource RightColumnHeader}" Header="ยอดที่ต้องชำระ (บาท)" Binding="{Binding TotalDueText}" Width="260" SortMemberPath="total_due" ElementStyle="{StaticResource NumberCell}" />
+                    <DataGridTextColumn Header="เดือน" Binding="{Binding MonthText}" Width="90" SortMemberPath="month" ElementStyle="{StaticResource LeftCell}" />
+                    <DataGridTextColumn Header="ปี" Binding="{Binding YearText}" Width="90" SortMemberPath="year" ElementStyle="{StaticResource LeftCell}" />
+                    <DataGridTemplateColumn Header="" Width="130" CanUserSort="False">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
-                                <Button Style="{StaticResource IconButton}" ToolTip="พิมพ์ใบแจ้งหนี้"
-                                        HorizontalAlignment="Center"
-                                        Command="{Binding DataContext.PrintCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                        CommandParameter="{Binding}">
-                                    <Path Style="{StaticResource IconPath}" Data="{StaticResource IconPrint}"
-                                          Stroke="{StaticResource DeepBlueBrush}" Width="17" Height="17" />
-                                </Button>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <Button Style="{StaticResource IconButton}" ToolTip="ดูรายละเอียด"
+                                            Command="{Binding DataContext.ViewCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}">
+                                        <Path Style="{StaticResource IconPath}" Data="{StaticResource IconView}" Stroke="{StaticResource DeepBlueBrush}" Width="17" Height="17" />
+                                    </Button>
+                                    <Button Style="{StaticResource IconButton}" ToolTip="ดาวน์โหลด"
+                                            Command="{Binding DataContext.DownloadCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}">
+                                        <Path Style="{StaticResource IconPath}" Data="{StaticResource IconDownload}" Stroke="{StaticResource DeepBlueBrush}" Width="17" Height="17" />
+                                    </Button>
+                                    <Button Style="{StaticResource IconButton}" ToolTip="พิมพ์ใบแจ้งหนี้"
+                                            Command="{Binding DataContext.PrintCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}">
+                                        <Path Style="{StaticResource IconPath}" Data="{StaticResource IconPrint}" Stroke="{StaticResource DeepBlueBrush}" Width="17" Height="17" />
+                                    </Button>
+                                </StackPanel>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>

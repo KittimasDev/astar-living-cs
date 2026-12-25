@@ -250,7 +250,8 @@ public class PrintService(
         return Modules.External.ReportWorkbook.Build(
             request,
             projectName,
-            $"ประจำปี พ.ศ. {buddhistYear}",
+            string.IsNullOrWhiteSpace(request.Subtitle) ? $"ประจำปี พ.ศ. {buddhistYear}" : request.Subtitle,
+
             $"ณ วันที่ {now.Day} {ThaiMonths.GetFull(now.Month)} {buddhistYear}");
     }
 
@@ -387,7 +388,8 @@ public class PrintService(
         return Modules.External.ArrearsResidentWorkbook.Build(
             body,
             projectName,
-            $"ข้อมูล ณ วันที่ {now:dd/MM/}{now.Year + 543}");
+            $"ณ วันที่ {now.Day} {ThaiMonths.GetFull(now.Month)} {now.Year + 543}");
+
     }
 
     public async Task<byte[]> GenerateSummaryExpensesByResidentPdfAsync(
